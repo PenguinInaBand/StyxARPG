@@ -24,6 +24,23 @@ Press **K** to open your class's tree. The game pauses while it's open.
 
 Skills, passives and keystones live in `src/data/skills.ts` and `src/data/tree.ts`.
 
+## Enemies and elites
+
+Enemies spawn at your level, and each level takes about the same number of kills.
+
+About one pack in five brings an **elite**: its toughest member, larger, with a glowing aura, a gold health bar and a name that lists its modifiers. It has 3.5 times the health and hits harder. Elites get one modifier, and a second from level 8.
+
+| Modifier | Effect |
+| --- | --- |
+| Swift | Moves 60% faster and attacks more often |
+| Burning | Leaves Stygian fire where it walks |
+| Warded | A ward soaks half its health in damage, and refills if you stop hitting it for 5 seconds |
+| Bloodthirsty | Heals three times the damage it deals you |
+| Wrathful | Bursts a second after it dies. Step out of the ring |
+| Mourning | Calls shades to its side |
+
+An elite gives 4 times the experience and gold, always drops an item with much better odds of heroic and unique, often drops a second, and sometimes a draught. Shades called by a Mourning elite drop nothing.
+
 ## Play it locally
 
 You need [Node.js](https://nodejs.org/) 20 or newer.
