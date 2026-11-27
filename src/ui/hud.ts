@@ -1,9 +1,9 @@
-import { RARITY, STATS, type Slot } from '../data/items';
+import { RARITY, STATS, type Slot, type StatKey } from '../data/items';
 import { BAR_SLOTS, SKILLS, SKILL_BY_ID, type BarSlot, type BranchId, type SkillId } from '../data/skills';
 import { BRANCHES, NODE_BY_ID, PASSIVES, PASSIVE_BY_ID, TIER_POINTS, resetCost, type NodeId, type PassiveId } from '../data/tree';
 import type { GameScene } from '../game/GameScene';
-import { buyPrice, salvageValue, type Item, type SortMode } from '../game/items';
-import { MAX_LEVEL, xpToNext } from '../game/player';
+import { buyPrice, itemStats, salvageValue, type Item, type SortMode } from '../game/items';
+import { MAX_LEVEL, TOLL_MAX, xpToNext } from '../game/player';
 
 const ICONS: Record<SkillId, string> = {
   thrust: '<path d="M12 1.5 L15 8 L13 9 L13 22.5 L11 22.5 L11 9 L9 8Z" fill="#f0dcae"/>',
@@ -143,7 +143,7 @@ export class Hud {
     $('draughts').textContent = `${p.draughts}`;
     const toll = $('toll');
     toll.hidden = !p.hasUnique('ferrymanObol');
-    toll.textContent = p.empoweredThrust ? 'Toll paid: your next attack is a wave' : `Toll coins ${p.tollCoins} / 3`;
+    toll.textContent = p.empoweredThrust ? `Toll paid: your next ${SKILL_BY_ID[p.info.primary].name} parts the Styx` : `Toll coins ${p.tollCoins} / ${TOLL_MAX} · +${p.tollCoins * 6}% damage`;
     const buffs = [
       p.warcry > 0 ? `<span class="buff">War Cry · ${p.warcry.toFixed(1)}s</span>` : '',
       p.aspis > 0 ? `<span class="buff">Aspis raised · ${p.aspis.toFixed(1)}s</span>` : '',
@@ -341,7 +341,7 @@ export class Hud {
       cell.dataset.rarity = item.rarity;
       cell.innerHTML = `<img src="${import.meta.env.BASE_URL}assets/items/${item.type}.svg" alt="${item.name}">`
         + (showName ? `<span class="iname" style="color:${RARITY[item.rarity].color}">${item.name}</span>` : '');
-      cell.addEventListener('mouseenter', (ev) => this.showTooltip(this.itemTooltip(item, price, verb), ev));
+      cell.addEventListener('mouseenter', (ev) => this.showItemTooltip(item, ev, price, verb));
       cell.addEventListener('mousemove', (ev) => this.moveTooltip(ev));
       cell.addEventListener('mouseleave', () => this.hideTooltip());
     } else if (emptyLabel) {
@@ -358,7 +358,6 @@ export class Hud {
       ...Object.entries(item.implicit).map(([k, v]) => `<li class="implicit">${STATS[k as keyof typeof STATS].label(v as number)}</li>`),
       ...item.affixes.map((a) => `<li>${STATS[a.key].label(a.value)}</li>`),
     ];
-    const equippedInSlot = item.slots.map((s) => p.equipped[s]).find((x) => x && x.uid !== item.uid);
     const isEquipped = Object.values(p.equipped).some((x) => x?.uid === item.uid);
     const hint = price !== undefined ? `Price ${price} obols · Double-click to ${verb}`
       : isEquipped ? 'Double-click to unequip' : 'Double-click to equip · Right-click to salvage';
@@ -370,8 +369,64 @@ export class Hud {
       <ul>${lines.join('')}</ul>
       ${item.power ? `<div class="unique">${item.power}</div>` : ''}
       ${item.flavor ? `<div class="flavor">${item.flavor}</div>` : ''}
-      ${!isEquipped && equippedInSlot ? `<div class="compare">Replaces ${equippedInSlot.name}</div>` : ''}
+      ${isEquipped ? '' : this.comparison(item)}
       <div class="hint">${hint}</div>`;
+  }
+
+  /** The slot an item would go into if equipped now, the same choice equipFromBag makes. */
+  private compareSlot(item: Item): Slot {
+    const p = this.scene.player;
+    if (item.slots.length > 1) return item.slots.find((s) => !p.equipped[s]) ?? item.slots[0];
+    return item.slots[0];
+  }
+
+  /** How equipping the item would change each stat, against what is in that slot now. */
+  private comparison(item: Item) {
+    const slot = this.compareSlot(item);
+    const cur = this.scene.player.equipped[slot];
+    const slotName = SLOT_LABELS.find(([s]) => s === slot)?.[1] ?? slot;
+    const a = itemStats(item), b = cur ? itemStats(cur) : {};
+    const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])] as StatKey[];
+    const rows: string[] = [];
+    for (const k of keys) {
+      const d = (a[k] ?? 0) - (b[k] ?? 0);
+      const shown = STATS[k].percent ? Math.round(d * 100) : Math.round(d);
+      if (shown === 0) continue;
+      let text = STATS[k].label(Math.abs(d));
+      if (d < 0) text = text.replace(/^[+−]/, (c) => (c === '+' ? '−' : '+'));
+      rows.push(`<li class="${d > 0 ? 'up' : 'down'}">${text}</li>`);
+    }
+    if (cur?.power && cur.unique !== item.unique) rows.push(`<li class="down">Loses the power of ${cur.name}</li>`);
+    if (item.power && cur?.unique !== item.unique) rows.push(`<li class="up">Gains this item's power</li>`);
+    const head = cur
+      ? `Compared to your <b style="color:${RARITY[cur.rarity].color}">${cur.name}</b>`
+      : `Your ${slotName.toLowerCase()} slot is empty`;
+    const body = rows.length ? `<ul class="delta">${rows.join('')}</ul>` : '<div class="same">No change in stats</div>';
+    return `<div class="compare"><div class="cmp-head">${head}</div>${body}</div>`;
+  }
+
+  /** An item's tooltip, with the equipped item it would replace shown beside it. */
+  private showItemTooltip(item: Item, ev: MouseEvent, price?: number, verb = 'buy') {
+    const p = this.scene.player;
+    const isEquipped = Object.values(p.equipped).some((x) => x?.uid === item.uid);
+    const cur = isEquipped ? undefined : p.equipped[this.compareSlot(item)];
+    this.showTooltip(this.itemTooltip(item, price, verb), ev, cur ? this.equippedCard(cur) : undefined);
+  }
+
+  private equippedCard(item: Item) {
+    const r = RARITY[item.rarity];
+    const lines = [
+      ...Object.entries(item.implicit).map(([k, v]) => `<li class="implicit">${STATS[k as StatKey].label(v as number)}</li>`),
+      ...item.affixes.map((a) => `<li>${STATS[a.key].label(a.value)}</li>`),
+    ];
+    return `
+      <div class="eq-band">Equipped</div>
+      <div class="rarity-band" style="--rc:${r.color}">${r.label}</div>
+      <div class="tname" style="color:${r.color}">${item.name}</div>
+      <div class="ttype">${item.type} · Item level ${item.level}</div>
+      <div class="div"></div>
+      <ul>${lines.join('')}</ul>
+      ${item.power ? `<div class="unique">${item.power}</div>` : ''}`;
   }
 
   private skillTooltip(id: SkillId, key?: string, hint?: string) {
@@ -562,12 +617,19 @@ export class Hud {
     return el;
   }
 
-  private showTooltip(html: string, ev: MouseEvent) {
+  private showTooltip(html: string, ev: MouseEvent, sideHtml?: string) {
     const t = $('tooltip');
     t.innerHTML = html;
     const band = t.querySelector<HTMLElement>('.rarity-band');
     t.style.borderColor = band ? band.style.getPropertyValue('--rc') : '';
     t.hidden = false;
+    const side = $('tooltipSide');
+    side.hidden = !sideHtml;
+    if (sideHtml) {
+      side.innerHTML = sideHtml;
+      const b = side.querySelector<HTMLElement>('.rarity-band');
+      side.style.borderColor = b ? b.style.getPropertyValue('--rc') : '';
+    }
     this.moveTooltip(ev);
   }
 
@@ -575,12 +637,24 @@ export class Hud {
     const t = $('tooltip');
     const pad = 16;
     const w = t.offsetWidth, h = t.offsetHeight;
-    let x = ev.clientX + pad, y = ev.clientY + pad;
-    if (x + w > window.innerWidth - 8) x = ev.clientX - w - pad;
+    const side = $('tooltipSide');
+    const sw = side.hidden ? 0 : side.offsetWidth + 10;
+    let y = ev.clientY + pad;
     if (y + h > window.innerHeight - 8) y = Math.max(8, window.innerHeight - h - 8);
-    t.style.left = `${x}px`;
+    // Right of the cursor with the equipped card beyond it, or flipped to the left when that doesn't fit.
+    let x = ev.clientX + pad, sideX = x + w + 10;
+    if (x + w + sw > window.innerWidth - 8) {
+      x = ev.clientX - w - pad;
+      sideX = x - sw;
+      if (sideX < 8) sideX = x + w + 10;
+    }
+    t.style.left = `${Math.max(8, x)}px`;
     t.style.top = `${y}px`;
+    if (!side.hidden) {
+      side.style.left = `${sideX}px`;
+      side.style.top = `${Math.max(8, Math.min(y, window.innerHeight - side.offsetHeight - 8))}px`;
+    }
   }
 
-  private hideTooltip() { $('tooltip').hidden = true; }
+  private hideTooltip() { $('tooltip').hidden = true; $('tooltipSide').hidden = true; }
 }

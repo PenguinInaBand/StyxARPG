@@ -5,6 +5,7 @@ import { BAR_SLOTS, SKILLS, SKILL_BY_ID, type BarSlot, type SkillId } from '../d
 import { CLASSES, type ClassId, type ClassInfo } from '../data/classes';
 import { NODE_BY_ID, TIER_POINTS, pointsForLevel, type NodeId, type PassiveId } from '../data/tree';
 import { itemStats, starterItem, type Item } from './items';
+import { levelGrowth } from '../data/enemies';
 
 export const MAX_LEVEL = 20;
 export const BAG_SIZE = 24;
@@ -35,13 +36,14 @@ export interface Dash {
 }
 
 /**
- * Experience for the next level grows exponentially: each level needs about 30% more kills than the last.
- * Enemies give more experience as you level, which the second factor matches, so the 1.3 is the real growth.
- * Level 2 takes about 60, level 10 about 2,100, level 19 about 37,000.
+ * Experience for the next level grows exponentially, 30% per level: 240 at level 1, about 2,500 at level 10 and
+ * 27,000 at level 19. Enemy experience grows by the same factor (see enemyXp), so each level takes about the same
+ * number of kills: 40 Shades, or about five mixed packs.
  */
-export const xpToNext = (level: number) => Math.round(60 * Math.pow(1.3, level - 1) * (1 + 0.25 * (level - 1)));
-/** Extra experience in the first levels so the early game moves quickly: x2.5 at level 1, easing to x1 at level 7. */
-export const earlyXpBonus = (level: number) => Math.max(1, 2.5 - (level - 1) * 0.25);
+export const XP_PER_LEVEL_BASE = 240;
+export const xpToNext = (level: number) => Math.round(XP_PER_LEVEL_BASE * levelGrowth(level));
+/** Obol of the Ferryman: toll coins it holds at most. */
+export const TOLL_MAX = 5;
 
 export class Player {
   container: Phaser.GameObjects.Container;
@@ -136,7 +138,7 @@ export class Player {
     const ci = this.info;
     // Hoplite and Oracle passives that give the same stat are added together; a hero only ever has one class's.
     this.cached = {
-      weaponDamage: (g('damage') + unarmed + lv * 1.3) * (1 + g('damagePct') + 0.05 * (r('rage') + r('sunlit'))),
+      weaponDamage: (g('damage') + unarmed + lv * 1.3) * (1 + g('damagePct') + 0.05 * (r('rage') + r('sunlit')) + 0.06 * this.tollCoins),
       crit: Math.min(0.75, 0.05 + g('crit') + 0.03 * (r('keenPoint') + r('charged'))),
       critDmg: Math.max(0.2, 0.5 + g('critDmg') + 0.15 * (r('precision') + r('thunderous')) - 0.3 * r('foretold')),
       attackSpeed: g('attackSpeed') + 0.05 * (r('measured') + r('quickened')),

@@ -98,8 +98,8 @@ export const UNIQUES: UniqueDef[] = [
   },
   {
     id: 'ferrymanObol', name: 'Obol of the Ferryman', type: 'amulet',
-    stats: { block: 0.14, damagePct: 0.09, maxHealth: 20 },
-    power: 'Blocking an attack drops a toll coin. Picking up 3 coins makes your next Thrust or Sunbolt cross the field as a wave of Styx water.',
+    stats: { block: 0.12, damagePct: 0.15, maxHealth: 35 },
+    power: 'Every kill and every block pays you a toll coin, and each coin you hold gives +6% damage, up to 5 coins. With 5, your next Thrust or Sunbolt looses three piercing waves of Styx water for 400% weapon damage each, stunning what they touch, and the coins are spent.',
     flavor: '"Everyone pays. The only question is when."',
   },
   {
