@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 80 80">
+<!-- Enemy template: 80 x 80 units, centred on the origin, facing up. -->
+<defs><radialGradient id="soul"><stop offset="0" stop-color="#c8f2e2" stop-opacity=".8"/><stop offset=".3" stop-color="#7cc4ae" stop-opacity=".45"/><stop offset="1" stop-color="#7cc4ae" stop-opacity="0"/></radialGradient></defs>
+<circle r="30" fill="url(#soul)" opacity=".7"/>
+<path d="M0 -18 Q15 -14 15 2 Q13 18 0 24 Q-13 18 -15 2 Q-15 -14 0 -18Z" fill="#0b0f0e" opacity=".88"/>
+<path d="M0 -18 Q15 -14 15 2 Q13 18 0 24" fill="none" stroke="#7cc4ae" stroke-width="1.2" opacity=".5"/>
+<circle cx="-5" cy="-6" r="2" fill="#dff8ee"/><circle cx="5" cy="-6" r="2" fill="#dff8ee"/>
+</svg>

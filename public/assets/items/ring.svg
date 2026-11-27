@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<!-- Item icon: 64 x 64. Rarity is shown by the frame in the UI, not in the drawing. -->
+<defs><radialGradient id="gold" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fff1c2"/><stop offset=".4" stop-color="#e0b454"/><stop offset="1" stop-color="#7a5518"/></radialGradient></defs>
+<circle cx="32" cy="36" r="16" fill="none" stroke="url(#gold)" stroke-width="7"/>
+<circle cx="32" cy="18" r="7" fill="#3d5c9a" stroke="#7a5518" stroke-width="2"/>
+</svg>

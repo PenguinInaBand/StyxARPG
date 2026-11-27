@@ -1,0 +1,978 @@
+import Phaser from 'phaser';
+import { ART, ART_RES } from '../data/art';
+import { ENEMIES, PACKS, type EnemyDef, type EnemyId } from '../data/enemies';
+import { RARITY, type Slot } from '../data/items';
+import { SKILL_BY_ID, type SkillId } from '../data/skills';
+import type { Hud } from '../ui/hud';
+import { generateItem, salvageValue, type Item } from './items';
+import { BAG_SIZE, MAX_DRAUGHTS, MAX_LEVEL, Player, xpToNext } from './player';
+import { makeTextures } from './textures';
+
+export const WORLD_W = 2600;
+export const WORLD_H = 1800;
+export const BANK_Y = 290;
+const PLAYER_SPAWN = { x: 1300, y: 1450 };
+const PACKS_ALIVE = 7;
+
+const COLUMNS = [
+  [420, 520], [900, 640], [1700, 560], [2200, 700], [300, 1100], [760, 1300], [1250, 980],
+  [1900, 1150], [2380, 1400], [1550, 1550], [600, 1650], [2050, 1700],
+] as const;
+const COLUMN_R = 24;
+
+const DEPTH = { floor: 0, pools: 2, props: 6, loot: 8, enemies: 10, player: 11, projectiles: 12, fx: 14, text: 20, overlay: 100 };
+const VERDIGRIS = 0x7cc4ae;
+const GOLD = 0xf0d189;
+
+interface Enemy {
+  def: EnemyDef;
+  sprite: Phaser.GameObjects.Image;
+  glow?: Phaser.GameObjects.Image;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  damage: number;
+  state: 'idle' | 'chase' | 'windup' | 'recover';
+  timer: number;
+  facing: number;
+  stun: number;
+  knock: { vx: number; vy: number; t: number } | null;
+  alive: boolean;
+  pack: number;
+  baseScale: number;
+}
+
+interface Projectile {
+  sprite: Phaser.GameObjects.Image;
+  vx: number;
+  vy: number;
+  life: number;
+  radius: number;
+  owner: 'player' | 'enemy';
+  damage: number;
+  hit: Set<Enemy>;
+  pierce: boolean;
+}
+
+interface Loot {
+  kind: 'obol' | 'draught' | 'item' | 'toll';
+  x: number;
+  y: number;
+  sprite: Phaser.GameObjects.Image;
+  extra: Phaser.GameObjects.GameObject[];
+  amount: number;
+  item?: Item;
+}
+
+interface Pool { x: number; y: number; r: number; life: number; img: Phaser.GameObjects.Image }
+
+export class GameScene extends Phaser.Scene {
+  player!: Player;
+  enemies: Enemy[] = [];
+  projectiles: Projectile[] = [];
+  loot: Loot[] = [];
+  pools: Pool[] = [];
+  fx!: Phaser.GameObjects.Graphics;
+  hud!: Hud;
+  started = false;
+
+  private vignette!: Phaser.GameObjects.Image;
+  private grain!: Phaser.GameObjects.TileSprite;
+  private keys!: Record<string, Phaser.Input.Keyboard.Key>;
+  private leftHeld = false;
+  private rightHeld = false;
+  private attackTarget: Enemy | null = null;
+  private moveTarget: { x: number; y: number } | null = null;
+  private packCounts = new Map<number, number>();
+  private nextPackId = 1;
+  private respawnTimers: number[] = [];
+  private bagFullNotice = 0;
+
+  constructor() { super('game'); }
+
+  init(data: { hud: Hud }) { this.hud = data.hud; }
+
+  preload() {
+    const base = import.meta.env.BASE_URL;
+    for (const a of ART) {
+      const url = `${base}assets/${a.file}`;
+      if (a.file.endsWith('.svg')) this.load.svg(a.key, url, { width: a.w * ART_RES, height: a.h * ART_RES });
+      else this.load.image(a.key, url);
+    }
+  }
+
+  create() {
+    makeTextures(this);
+    this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
+    this.cameras.main.setBackgroundColor('#1b1410');
+
+    this.add.tileSprite(0, 0, WORLD_W, WORLD_H, 'flags').setOrigin(0).setDepth(DEPTH.floor);
+    this.drawRiver();
+    for (const [x, y] of COLUMNS) {
+      this.add.image(x + 6, y + 8, 'shadow').setDisplaySize(76, 76).setDepth(DEPTH.props - 1);
+      this.add.image(x, y, 'column').setScale(1 / ART_RES).setDepth(DEPTH.props);
+    }
+
+    this.player = new Player(this, PLAYER_SPAWN.x, PLAYER_SPAWN.y);
+    this.cameras.main.startFollow(this.player.container, true, 0.12, 0.12);
+    this.fx = this.add.graphics().setDepth(DEPTH.fx);
+
+    this.vignette = this.add.image(0, 0, 'vignette').setOrigin(0).setScrollFactor(0).setDepth(DEPTH.overlay);
+    this.grain = this.add.tileSprite(0, 0, 10, 10, 'grain').setOrigin(0).setScrollFactor(0).setDepth(DEPTH.overlay + 1).setAlpha(0.5);
+    this.resize();
+    this.scale.on('resize', () => this.resize());
+
+    this.setupInput();
+    for (let i = 0; i < PACKS_ALIVE; i++) this.spawnPack();
+    this.hud.bind(this);
+  }
+
+  private resize() {
+    const { width, height } = this.scale;
+    this.vignette.setDisplaySize(width, height);
+    this.grain.setSize(width, height);
+  }
+
+  private drawRiver() {
+    const g = this.add.graphics().setDepth(DEPTH.floor + 1);
+    g.fillGradientStyle(0x0b1715, 0x0b1715, 0x1d3d37, 0x1d3d37, 1);
+    g.fillRect(0, 0, WORLD_W, BANK_Y * 0.6);
+    g.fillGradientStyle(0x1d3d37, 0x1d3d37, 0x10201d, 0x10201d, 1);
+    g.fillRect(0, BANK_Y * 0.6 - 1, WORLD_W, BANK_Y * 0.4 + 1);
+    const wave = (x: number) => Math.sin(x / 210) * 9 + Math.sin(x / 77) * 3;
+    const bank = (offset: number, width: number, color: number, alpha: number) => {
+      g.fillStyle(color, alpha);
+      const pts: Phaser.Types.Math.Vector2Like[] = [];
+      for (let x = 0; x <= WORLD_W; x += 20) pts.push({ x, y: BANK_Y + offset + wave(x) });
+      for (let x = WORLD_W; x >= 0; x -= 20) pts.push({ x, y: BANK_Y + offset + width + wave(x) });
+      g.fillPoints(pts, true);
+    };
+    bank(-10, 14, 0xd8ccb4, 1);
+    bank(4, 4, 0x6e6252, 0.9);
+    bank(-12, 3, 0xf3ead8, 0.6);
+    for (let i = 0; i < 40; i++) {
+      const x = Math.random() * WORLD_W, y = 30 + Math.random() * (BANK_Y - 80);
+      const w = this.add.graphics().setDepth(DEPTH.floor + 2);
+      w.lineStyle(1.6, 0xa9dcc9, 0.16);
+      w.beginPath();
+      w.arc(0, 8, 18, Math.PI * 1.2, Math.PI * 1.8);
+      w.strokePath();
+      w.setPosition(x, y);
+      this.tweens.add({ targets: w, x: x + 40, duration: 4000 + Math.random() * 3000, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    }
+  }
+
+  // ---------------------------------------------------------------- input
+
+  private setupInput() {
+    this.input.mouse?.disableContextMenu();
+    const kb = this.input.keyboard!;
+    this.keys = kb.addKeys('W,A,S,D,SHIFT') as Record<string, Phaser.Input.Keyboard.Key>;
+    kb.on('keydown-ONE', () => this.castAtPointer('bash'));
+    kb.on('keydown-TWO', () => this.castAtPointer('charge'));
+    kb.on('keydown-THREE', () => this.castAtPointer('warcry'));
+    kb.on('keydown-FOUR', () => this.castAtPointer('javelin'));
+    kb.on('keydown-SPACE', () => this.dodge());
+    kb.on('keydown-Q', () => this.drinkDraught());
+    kb.on('keydown-I', () => this.hud.toggleInventory());
+    kb.on('keydown-ESC', () => this.hud.closePanels());
+
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (!this.started || this.player.dead) return;
+      const w = this.worldPointer();
+      if (p.rightButtonDown()) {
+        this.rightHeld = true;
+        this.castAtPointer('sweep');
+        return;
+      }
+      this.leftHeld = true;
+      const lootHit = this.loot.find((l) => l.kind === 'item' && Phaser.Math.Distance.Between(l.x, l.y - 18, w.x, w.y) < 40);
+      if (lootHit) { this.moveTarget = { x: lootHit.x, y: lootHit.y }; this.attackTarget = null; this.leftHeld = false; return; }
+      this.attackTarget = this.enemyAt(w.x, w.y);
+      if (!this.attackTarget) this.moveTarget = w;
+    });
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (!p.rightButtonDown()) this.rightHeld = false;
+      if (!p.leftButtonDown()) this.leftHeld = false;
+    });
+  }
+
+  private worldPointer() {
+    const p = this.input.activePointer;
+    return this.cameras.main.getWorldPoint(p.x, p.y);
+  }
+
+  private enemyAt(x: number, y: number): Enemy | null {
+    let best: Enemy | null = null, bestD = Infinity;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const d = Phaser.Math.Distance.Between(e.x, e.y, x, y);
+      if (d < e.def.radius + 16 && d < bestD) { best = e; bestD = d; }
+    }
+    return best;
+  }
+
+  private aimAngle() {
+    const w = this.worldPointer();
+    return Math.atan2(w.y - this.player.y, w.x - this.player.x);
+  }
+
+  private castAtPointer(id: SkillId) {
+    if (!this.started || this.player.dead) return;
+    this.castSkill(id, this.aimAngle());
+  }
+
+  // ---------------------------------------------------------------- update
+
+  update(_time: number, deltaMs: number) {
+    if (!this.started) return;
+    const dt = Math.min(deltaMs / 1000, 0.05);
+    const p = this.player;
+    if (!p.dead) {
+      this.updateTimers(dt);
+      this.updatePlayerMovement(dt);
+      if (this.rightHeld) this.castAtPointer('sweep');
+    }
+    this.updateEnemies(dt);
+    this.updateProjectiles(dt);
+    this.updatePools(dt);
+    this.updateLoot();
+    this.updateRespawns(dt);
+    this.drawFx();
+    this.hud.update();
+  }
+
+  private updateTimers(dt: number) {
+    const p = this.player;
+    for (const k of Object.keys(p.cooldowns) as (keyof typeof p.cooldowns)[]) p.cooldowns[k] = Math.max(0, p.cooldowns[k] - dt);
+    p.invuln = Math.max(0, p.invuln - dt);
+    p.warcry = Math.max(0, p.warcry - dt);
+    p.lockFacing = Math.max(0, p.lockFacing - dt);
+    p.combatTimer += dt;
+    if (p.combatTimer > 4) p.valor = Math.max(0, p.valor - 4 * dt);
+    p.health = Math.min(p.stats.maxHealth, p.health + p.stats.maxHealth * 0.006 * dt);
+  }
+
+  private updatePlayerMovement(dt: number) {
+    const p = this.player;
+    const st = p.stats;
+
+    if (p.dash) {
+      const d = p.dash;
+      this.moveCircle(p.container, p.radius, d.vx * dt, d.vy * dt);
+      if (d.kind === 'charge') {
+        for (const e of this.enemies) {
+          if (!e.alive || d.hit.has(e)) continue;
+          if (Phaser.Math.Distance.Between(e.x, e.y, p.x, p.y) < e.def.radius + p.radius + 12) {
+            d.hit.add(e);
+            const side = Math.sign((e.x - p.x) * -d.vy + (e.y - p.y) * d.vx) || 1;
+            const len = Math.hypot(d.vx, d.vy);
+            this.damageEnemy(e, st.weaponDamage * SKILL_BY_ID.charge.mult, Math.atan2(d.vy, d.vx), {
+              knock: { x: (-d.vy / len) * side * 420, y: (d.vx / len) * side * 420 },
+            });
+          }
+        }
+      } else if (p.hasUnique('ferrySandals')) {
+        d.trailTimer -= dt;
+        if (d.trailTimer <= 0) { d.trailTimer = 0.045; this.addPool(p.x, p.y); }
+      }
+      d.t -= dt;
+      if (d.t <= 0) p.dash = null;
+      return;
+    }
+
+    // Keyboard movement wins over click-to-move.
+    let vx = 0, vy = 0;
+    if (this.keys.A.isDown) vx -= 1;
+    if (this.keys.D.isDown) vx += 1;
+    if (this.keys.W.isDown) vy -= 1;
+    if (this.keys.S.isDown) vy += 1;
+
+    if (vx || vy) {
+      this.moveTarget = null;
+      this.attackTarget = null;
+    } else if (this.leftHeld) {
+      const w = this.worldPointer();
+      if (this.keys.SHIFT.isDown) {
+        this.castSkill('thrust', Math.atan2(w.y - p.y, w.x - p.x));
+      } else if (this.attackTarget?.alive) {
+        // keep attacking the clicked enemy
+      } else {
+        this.attackTarget = null;
+        this.moveTarget = { x: w.x, y: w.y };
+      }
+    }
+
+    if (this.attackTarget) {
+      const e = this.attackTarget;
+      if (!e.alive) {
+        this.attackTarget = null;
+      } else {
+        const dist = Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) - e.def.radius;
+        const ang = Math.atan2(e.y - p.y, e.x - p.x);
+        if (dist > SKILL_BY_ID.thrust.range - 14) { vx = Math.cos(ang); vy = Math.sin(ang); }
+        else {
+          this.castSkill('thrust', ang);
+          if (!this.leftHeld && p.cooldowns.thrust > 0) this.attackTarget = null;
+        }
+      }
+    } else if (this.moveTarget && !(vx || vy)) {
+      const dx = this.moveTarget.x - p.x, dy = this.moveTarget.y - p.y;
+      const d = Math.hypot(dx, dy);
+      if (d < 6) this.moveTarget = null;
+      else { vx = dx / d; vy = dy / d; }
+    }
+
+    if (vx || vy) {
+      const len = Math.hypot(vx, vy);
+      vx /= len; vy /= len;
+      let speed = st.moveSpeed;
+      if (p.cooldowns.thrust > 0.25 || p.cooldowns.sweep > 0.4) speed *= 0.55;
+      this.moveCircle(p.container, p.radius, vx * speed * dt, vy * speed * dt);
+      if (p.lockFacing <= 0) p.setFacing(Math.atan2(vy, vx));
+    }
+  }
+
+  /** Moves a circle, keeping it on land, inside the world and out of columns. */
+  private moveCircle(obj: { x: number; y: number }, r: number, dx: number, dy: number) {
+    obj.x = Phaser.Math.Clamp(obj.x + dx, r, WORLD_W - r);
+    obj.y = Phaser.Math.Clamp(obj.y + dy, BANK_Y + r, WORLD_H - r);
+    for (const [cx, cy] of COLUMNS) {
+      const ddx = obj.x - cx, ddy = obj.y - cy;
+      const d = Math.hypot(ddx, ddy), min = r + COLUMN_R;
+      if (d < min && d > 0.001) { obj.x = cx + (ddx / d) * min; obj.y = cy + (ddy / d) * min; }
+    }
+  }
+
+  // ---------------------------------------------------------------- skills
+
+  castSkill(id: SkillId, angle: number) {
+    const p = this.player;
+    if (p.dead || p.dash) return;
+    const def = SKILL_BY_ID[id];
+    if (p.cooldowns[id] > 0) return;
+    if (def.cost > p.valor) { this.hud.flashSkill(id); return; }
+    const st = p.stats;
+    p.valor -= def.cost;
+    const speedScaled = id === 'thrust' || id === 'sweep' || id === 'javelin';
+    p.cooldowns[id] = speedScaled ? def.cooldown / (1 + st.attackSpeed) : def.cooldown * (1 - st.cdr);
+    p.setFacing(angle);
+    p.lockFacing = 0.3;
+    const dmg = st.weaponDamage;
+
+    switch (id) {
+      case 'thrust': {
+        const hits = p.hasUnique('dory300') ? [1, 0.6, 0.35] : [1];
+        hits.forEach((m, i) => {
+          this.time.delayedCall(i * 110, () => {
+            this.animSpear();
+            this.time.delayedCall(60, () => {
+              const n = this.hitArc(p.x, p.y, angle, def.range, def.arc, dmg * def.mult * m);
+              if (n > 0) this.gainValor(st.valorPerHit);
+            });
+          });
+        });
+        if (p.empoweredThrust) {
+          p.empoweredThrust = false;
+          p.tollCoins = 0;
+          this.fireProjectile('wave', p.x, p.y, angle, 620, 1.3, 42, 'player', dmg * 2.6, true, 1.2);
+          this.floatText(p.x, p.y - 50, 'The toll is paid', '#a9e3cf', 20);
+        }
+        break;
+      }
+      case 'sweep': {
+        const spear = this.player.parts.spear;
+        spear.angle = -70;
+        this.tweens.add({ targets: spear, angle: 70, duration: 150, onComplete: () => { spear.angle = 0; } });
+        this.arcFlash(p.x, p.y, angle, def.range, def.arc, 0xf3ead8);
+        this.time.delayedCall(70, () => this.hitArc(p.x, p.y, angle, def.range, def.arc, dmg * def.mult, { knockback: 260 }));
+        break;
+      }
+      case 'bash': {
+        this.tweens.add({ targets: p.parts.shield, y: -18, duration: 80, yoyo: true });
+        this.arcFlash(p.x, p.y, angle, def.range, def.arc, 0xd6a24e);
+        this.time.delayedCall(60, () => this.hitArc(p.x, p.y, angle, def.range, def.arc, dmg * def.mult, { stun: 1.5, knockback: 140 }));
+        this.cameras.main.shake(90, 0.003);
+        break;
+      }
+      case 'charge': {
+        const speed = def.range / 0.26;
+        p.dash = { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, t: 0.26, kind: 'charge', hit: new Set(), trailTimer: 0 };
+        this.tweens.add({ targets: p.parts.shield, y: -10, duration: 120, yoyo: true });
+        this.attackTarget = null;
+        this.moveTarget = null;
+        break;
+      }
+      case 'warcry': {
+        p.warcry = 6;
+        this.gainValor(30);
+        p.invalidate();
+        const ring = this.add.circle(p.x, p.y, 20).setStrokeStyle(4, GOLD, 0.9).setDepth(DEPTH.fx);
+        this.tweens.add({ targets: ring, radius: 160, alpha: 0, duration: 450, onComplete: () => ring.destroy() });
+        this.floatText(p.x, p.y - 60, 'War Cry', '#f0d189', 24);
+        this.cameras.main.shake(120, 0.002);
+        break;
+      }
+      case 'javelin': {
+        for (const off of [-0.2, 0, 0.2]) {
+          this.fireProjectile('javelin', p.x, p.y, angle + off, 780, def.range / 780, 10, 'player', dmg * def.mult, true, 1);
+        }
+        break;
+      }
+    }
+    p.combatTimer = 0;
+  }
+
+  private dodge() {
+    const p = this.player;
+    if (!this.started || p.dead || p.dash || p.cooldowns.dodge > 0) return;
+    let vx = 0, vy = 0;
+    if (this.keys.A.isDown) vx -= 1;
+    if (this.keys.D.isDown) vx += 1;
+    if (this.keys.W.isDown) vy -= 1;
+    if (this.keys.S.isDown) vy += 1;
+    let angle = vx || vy ? Math.atan2(vy, vx) : this.aimAngle();
+    const speed = 175 / 0.22;
+    p.dash = { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, t: 0.22, kind: 'dodge', hit: new Set(), trailTimer: 0 };
+    p.invuln = 0.3;
+    p.cooldowns.dodge = 1.3 * (1 - p.stats.cdr);
+    p.setFacing(angle);
+    this.tweens.add({ targets: p.container, scale: 0.88, duration: 110, yoyo: true });
+    this.moveTarget = null;
+    this.attackTarget = null;
+  }
+
+  private drinkDraught() {
+    const p = this.player;
+    if (!this.started || p.dead || p.draughts <= 0 || p.health >= p.stats.maxHealth) return;
+    p.draughts--;
+    const heal = Math.round(p.stats.maxHealth * 0.45);
+    p.health = Math.min(p.stats.maxHealth, p.health + heal);
+    this.floatText(p.x, p.y - 50, `+${heal}`, '#e07a55', 22);
+  }
+
+  private gainValor(n: number) {
+    this.player.valor = Math.min(100, this.player.valor + n);
+  }
+
+  private animSpear() {
+    const s = this.player.parts.spear;
+    this.tweens.killTweensOf(s);
+    s.y = 0;
+    this.tweens.add({ targets: s, y: -24, duration: 60, yoyo: true, ease: 'Quad.out' });
+  }
+
+  private arcFlash(x: number, y: number, angle: number, range: number, arcDeg: number, color: number) {
+    const g = this.add.graphics().setDepth(DEPTH.fx);
+    const half = Phaser.Math.DegToRad(arcDeg / 2);
+    g.fillStyle(color, 0.22);
+    g.slice(x, y, range, angle - half, angle + half, false);
+    g.fillPath();
+    this.tweens.add({ targets: g, alpha: 0, duration: 180, onComplete: () => g.destroy() });
+  }
+
+  /** Hits every living enemy inside a cone. Returns how many were hit. */
+  private hitArc(x: number, y: number, angle: number, range: number, arcDeg: number, damage: number,
+    opts: { stun?: number; knockback?: number } = {}) {
+    let n = 0;
+    const half = Phaser.Math.DegToRad(arcDeg / 2);
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const d = Phaser.Math.Distance.Between(x, y, e.x, e.y);
+      if (d > range + e.def.radius) continue;
+      const a = Math.atan2(e.y - y, e.x - x);
+      const diff = Math.abs(Phaser.Math.Angle.Wrap(a - angle));
+      const slack = Math.atan2(e.def.radius, Math.max(d, 1));
+      if (diff > half + slack && d > e.def.radius + 10) continue;
+      n++;
+      const kb = opts.knockback ? { x: Math.cos(a) * opts.knockback, y: Math.sin(a) * opts.knockback } : undefined;
+      this.damageEnemy(e, damage, a, { knock: kb, stun: opts.stun });
+    }
+    return n;
+  }
+
+  private fireProjectile(tex: string, x: number, y: number, angle: number, speed: number, life: number, radius: number,
+    owner: 'player' | 'enemy', damage: number, pierce: boolean, scale: number) {
+    const sprite = this.add.image(x + Math.cos(angle) * 20, y + Math.sin(angle) * 20, tex)
+      .setDepth(DEPTH.projectiles).setRotation(angle + Math.PI / 2).setScale(scale);
+    if (tex === 'soulfire') sprite.setBlendMode(Phaser.BlendModes.ADD);
+    this.projectiles.push({ sprite, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life, radius, owner, damage, hit: new Set(), pierce });
+  }
+
+  // ---------------------------------------------------------------- damage
+
+  private damageEnemy(e: Enemy, amount: number, fromAngle: number, opts: { knock?: { x: number; y: number }; stun?: number } = {}) {
+    const p = this.player;
+    let dmg = amount * (p.warcry > 0 ? 1.3 : 1) * (0.9 + Math.random() * 0.2);
+    // Bone Hoplites block hits that land on their shield, unless stunned.
+    if (e.def.frontGuard && e.stun <= 0) {
+      const toAttacker = fromAngle + Math.PI;
+      if (Math.abs(Phaser.Math.Angle.Wrap(toAttacker - e.facing)) < Phaser.Math.DegToRad(65)) {
+        dmg *= e.def.frontGuard;
+        if (Math.random() < 0.5) this.floatText(e.x, e.y - 30, 'Guarded', '#a9c9b0', 15);
+      }
+    }
+    const crit = Math.random() < p.stats.crit;
+    if (crit) dmg *= 1 + p.stats.critDmg;
+    dmg = Math.max(1, Math.round(dmg));
+    e.hp -= dmg;
+    p.combatTimer = 0;
+    this.floatText(e.x + (Math.random() - 0.5) * 20, e.y - 24, `${dmg}`, crit ? '#f0d189' : '#ece3d2', crit ? 26 : 18);
+    e.sprite.setTintFill(0xfff4dc);
+    this.time.delayedCall(70, () => e.sprite.active && e.sprite.clearTint());
+    if (opts.knock) e.knock = { vx: opts.knock.x, vy: opts.knock.y, t: 0.18 };
+    if (opts.stun) {
+      e.stun = opts.stun;
+      e.state = 'recover';
+      e.timer = 0.2;
+      e.glow?.setVisible(false);
+    }
+    if (e.state === 'idle') e.state = 'chase';
+    if (e.hp <= 0) this.killEnemy(e);
+  }
+
+  private damagePlayer(amount: number) {
+    const p = this.player;
+    if (p.dead || p.invuln > 0) return;
+    p.combatTimer = 0;
+    if (Math.random() < p.stats.block) {
+      this.floatText(p.x, p.y - 44, 'Blocked', '#d6a24e', 18);
+      this.tweens.add({ targets: p.parts.shield, scale: 0.6, duration: 70, yoyo: true });
+      if (p.hasUnique('ferrymanObol')) {
+        const a = Math.random() * Math.PI * 2;
+        this.dropLoot('toll', p.x + Math.cos(a) * 60, p.y + Math.sin(a) * 60, 1);
+      }
+      return;
+    }
+    const dmg = Math.max(1, Math.round(amount * (100 / (100 + p.stats.armor))));
+    p.health -= dmg;
+    this.floatText(p.x + (Math.random() - 0.5) * 16, p.y - 40, `${dmg}`, '#e0573a', 18);
+    this.cameras.main.shake(70, 0.0025);
+    for (const part of Object.values(p.parts)) part.setTint(0xff9a80);
+    this.time.delayedCall(90, () => Object.values(p.parts).forEach((x) => x.clearTint()));
+    if (p.health <= 0) this.playerDied();
+  }
+
+  private killEnemy(e: Enemy) {
+    e.alive = false;
+    e.glow?.destroy();
+    this.tweens.add({ targets: e.sprite, alpha: 0, scale: e.baseScale * 0.6, duration: 260, onComplete: () => e.sprite.destroy() });
+    const left = (this.packCounts.get(e.pack) ?? 1) - 1;
+    this.packCounts.set(e.pack, left);
+    if (left <= 0) { this.packCounts.delete(e.pack); this.respawnTimers.push(8); }
+    this.gainXp(Math.round(e.def.xp * (1 + (this.player.level - 1) * 0.25)));
+
+    const lvl = this.player.level;
+    if (Math.random() < 0.55) this.dropLoot('obol', e.x, e.y, Math.ceil((1 + Math.random() * 4) * (1 + lvl * 0.3)));
+    if (Math.random() < 0.07) this.dropLoot('draught', e.x + 14, e.y + 6, 1);
+    if (Math.random() < e.def.itemDropChance) {
+      this.dropLoot('item', e.x - 10, e.y - 4, 1, generateItem(lvl, e.def.id === 'shade' ? 0 : 0.3));
+    }
+  }
+
+  private gainXp(n: number) {
+    const p = this.player;
+    if (p.level >= MAX_LEVEL) return;
+    p.xp += n;
+    while (p.level < MAX_LEVEL && p.xp >= xpToNext(p.level)) {
+      p.xp -= xpToNext(p.level);
+      p.level++;
+      p.invalidate();
+      p.health = p.stats.maxHealth;
+      this.floatText(p.x, p.y - 70, `Level ${p.level}`, '#f0d189', 30);
+      const ring = this.add.circle(p.x, p.y, 10).setStrokeStyle(3, GOLD, 1).setDepth(DEPTH.fx);
+      this.tweens.add({ targets: ring, radius: 120, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
+      this.hud.toast(`You reached level ${p.level}`);
+    }
+    if (p.level >= MAX_LEVEL) p.xp = 0;
+  }
+
+  private playerDied() {
+    const p = this.player;
+    p.dead = true;
+    p.health = 0;
+    this.leftHeld = this.rightHeld = false;
+    this.tweens.add({ targets: p.container, alpha: 0.35, duration: 400 });
+    const lost = Math.floor(p.obols * 0.1);
+    p.obols -= lost;
+    this.hud.showDeath(lost);
+  }
+
+  respawn() {
+    const p = this.player;
+    p.dead = false;
+    p.health = p.stats.maxHealth;
+    p.valor = 0;
+    p.dash = null;
+    p.container.setAlpha(1).setPosition(PLAYER_SPAWN.x, PLAYER_SPAWN.y);
+    p.invuln = 2;
+    for (const e of this.enemies) if (e.alive && Phaser.Math.Distance.Between(e.x, e.y, p.x, p.y) < 500) { e.state = 'idle'; }
+    this.moveTarget = null;
+    this.attackTarget = null;
+  }
+
+  // ---------------------------------------------------------------- enemies
+
+  private spawnPack() {
+    const comp = PACKS[Math.floor(Math.random() * PACKS.length)];
+    let cx = 0, cy = 0;
+    for (let tries = 0; tries < 40; tries++) {
+      cx = 120 + Math.random() * (WORLD_W - 240);
+      cy = BANK_Y + 140 + Math.random() * (WORLD_H - BANK_Y - 220);
+      const farFromPlayer = Phaser.Math.Distance.Between(cx, cy, this.player.x, this.player.y) > 650;
+      const farFromPacks = this.enemies.every((e) => !e.alive || Phaser.Math.Distance.Between(cx, cy, e.x, e.y) > 300);
+      if (farFromPlayer && farFromPacks) break;
+    }
+    const id = this.nextPackId++;
+    this.packCounts.set(id, comp.length);
+    comp.forEach((eid, i) => {
+      const a = (i / comp.length) * Math.PI * 2;
+      this.spawnEnemy(eid, cx + Math.cos(a) * 60, cy + Math.sin(a) * 60, id);
+    });
+  }
+
+  private spawnEnemy(id: EnemyId, x: number, y: number, pack: number) {
+    const def = ENEMIES[id];
+    const lvl = this.player.level;
+    const baseScale = def.scale / ART_RES;
+    const sprite = this.add.image(x, y, def.art).setScale(baseScale).setDepth(DEPTH.enemies).setAlpha(0);
+    this.tweens.add({ targets: sprite, alpha: 1, duration: 500 });
+    const maxHp = Math.round(def.hp * (1 + (lvl - 1) * 0.24));
+    const e: Enemy = {
+      def, sprite, x, y, hp: maxHp, maxHp, damage: def.damage * (1 + (lvl - 1) * 0.15),
+      state: 'idle', timer: Math.random(), facing: Math.random() * Math.PI * 2, stun: 0, knock: null, alive: true, pack, baseScale,
+    };
+    if (def.kind === 'ranged') {
+      e.glow = this.add.image(x, y, 'soulfire').setDepth(DEPTH.projectiles).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
+    }
+    this.moveCircle(e, def.radius, 0, 0);
+    this.enemies.push(e);
+  }
+
+  private updateEnemies(dt: number) {
+    const p = this.player;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const def = e.def;
+      const dx = p.x - e.x, dy = p.y - e.y;
+      const dist = Math.hypot(dx, dy);
+      const toPlayer = Math.atan2(dy, dx);
+      e.timer -= dt;
+
+      if (e.knock) {
+        this.moveCircle(e, def.radius, e.knock.vx * dt, e.knock.vy * dt);
+        e.knock.t -= dt;
+        if (e.knock.t <= 0) e.knock = null;
+      }
+      if (e.stun > 0) {
+        e.stun -= dt;
+        e.sprite.setScale(e.baseScale);
+        this.syncEnemy(e);
+        continue;
+      }
+
+      const slowed = this.pools.some((pl) => Phaser.Math.Distance.Between(pl.x, pl.y, e.x, e.y) < pl.r);
+      const speed = def.speed * (slowed ? 0.5 : 1);
+
+      if (p.dead) { e.state = 'idle'; }
+      switch (e.state) {
+        case 'idle':
+          if (!p.dead && dist < def.aggro) e.state = 'chase';
+          break;
+        case 'chase': {
+          e.facing = rotateToward(e.facing, toPlayer, 6 * dt);
+          if (def.kind === 'melee') {
+            if (dist - p.radius > def.attackRange) this.moveCircle(e, def.radius, Math.cos(toPlayer) * speed * dt, Math.sin(toPlayer) * speed * dt);
+            else if (e.timer <= 0) { e.state = 'windup'; e.timer = def.windup; }
+          } else {
+            const [near, far] = def.keepDistance!;
+            if (dist < near) this.moveCircle(e, def.radius, -Math.cos(toPlayer) * speed * 0.8 * dt, -Math.sin(toPlayer) * speed * 0.8 * dt);
+            else if (dist > far) this.moveCircle(e, def.radius, Math.cos(toPlayer) * speed * dt, Math.sin(toPlayer) * speed * dt);
+            if (dist < def.attackRange && e.timer <= 0) { e.state = 'windup'; e.timer = def.windup; e.glow?.setVisible(true); }
+          }
+          if (dist > def.aggro * 1.8) e.state = 'idle';
+          break;
+        }
+        case 'windup': {
+          e.facing = rotateToward(e.facing, toPlayer, 2.5 * dt);
+          const prog = 1 - e.timer / def.windup;
+          if (def.kind === 'melee') e.sprite.setScale(e.baseScale * (1 + 0.14 * prog));
+          if (e.glow) e.glow.setScale(0.4 + prog * 0.9).setAlpha(0.5 + prog * 0.5);
+          if (e.timer <= 0) {
+            e.sprite.setScale(e.baseScale);
+            if (def.kind === 'melee') {
+              const lunge = 14;
+              this.moveCircle(e, def.radius, Math.cos(e.facing) * lunge, Math.sin(e.facing) * lunge);
+              const facingDiff = Math.abs(Phaser.Math.Angle.Wrap(toPlayer - e.facing));
+              if (dist - p.radius <= def.attackRange + 18 && facingDiff < 1.1) this.damagePlayer(e.damage);
+            } else {
+              const t = this.torchPoint(e);
+              const ang = Math.atan2(p.y - t.y, p.x - t.x);
+              this.fireProjectile('soulfire', t.x, t.y, ang, def.projectileSpeed!, 2.2, 12, 'enemy', e.damage, false, 0.8);
+              e.glow?.setVisible(false);
+            }
+            e.state = 'recover';
+            e.timer = def.attackCooldown;
+          }
+          break;
+        }
+        case 'recover':
+          if (def.kind === 'melee' && dist - p.radius > def.attackRange + 10) {
+            this.moveCircle(e, def.radius, Math.cos(toPlayer) * speed * 0.5 * dt, Math.sin(toPlayer) * speed * 0.5 * dt);
+          }
+          e.facing = rotateToward(e.facing, toPlayer, 3 * dt);
+          if (e.timer <= 0) { e.state = 'chase'; e.timer = 0; }
+          break;
+      }
+      this.syncEnemy(e);
+    }
+
+    // Separation: enemies push apart and away from the hero.
+    const alive = this.enemies.filter((e) => e.alive);
+    for (let i = 0; i < alive.length; i++) {
+      const a = alive[i];
+      for (let j = i + 1; j < alive.length; j++) {
+        const b = alive[j];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const d = Math.hypot(dx, dy), min = a.def.radius + b.def.radius;
+        if (d < min && d > 0.01) {
+          const push = (min - d) / 2;
+          this.moveCircle(a, a.def.radius, (-dx / d) * push, (-dy / d) * push);
+          this.moveCircle(b, b.def.radius, (dx / d) * push, (dy / d) * push);
+        }
+      }
+      if (!p.dead && !p.dash) {
+        const dx = a.x - p.x, dy = a.y - p.y;
+        const d = Math.hypot(dx, dy), min = a.def.radius + p.radius - 4;
+        if (d < min && d > 0.01) this.moveCircle(a, a.def.radius, (dx / d) * (min - d), (dy / d) * (min - d));
+      }
+      this.syncEnemy(a);
+    }
+    if (this.enemies.length > 80) this.enemies = this.enemies.filter((e) => e.alive);
+  }
+
+  private torchPoint(e: Enemy) {
+    const lx = 16 * e.def.scale, ly = -30 * e.def.scale;
+    const r = e.facing + Math.PI / 2;
+    return { x: e.x + lx * Math.cos(r) - ly * Math.sin(r), y: e.y + lx * Math.sin(r) + ly * Math.cos(r) };
+  }
+
+  private syncEnemy(e: Enemy) {
+    e.sprite.setPosition(e.x, e.y).setRotation(e.facing + Math.PI / 2);
+    if (e.glow) { const t = this.torchPoint(e); e.glow.setPosition(t.x, t.y); }
+  }
+
+  private updateRespawns(dt: number) {
+    for (let i = this.respawnTimers.length - 1; i >= 0; i--) {
+      this.respawnTimers[i] -= dt;
+      if (this.respawnTimers[i] <= 0) { this.respawnTimers.splice(i, 1); this.spawnPack(); }
+    }
+  }
+
+  // ---------------------------------------------------------------- projectiles, pools
+
+  private updateProjectiles(dt: number) {
+    const p = this.player;
+    for (const pr of this.projectiles) {
+      pr.sprite.x += pr.vx * dt;
+      pr.sprite.y += pr.vy * dt;
+      pr.life -= dt;
+      if (pr.sprite.y < BANK_Y - 30 && pr.owner === 'player') pr.life = Math.min(pr.life, 0.05);
+      if (pr.owner === 'player') {
+        for (const e of this.enemies) {
+          if (!e.alive || pr.hit.has(e)) continue;
+          if (Phaser.Math.Distance.Between(e.x, e.y, pr.sprite.x, pr.sprite.y) < e.def.radius + pr.radius) {
+            pr.hit.add(e);
+            this.damageEnemy(e, pr.damage, Math.atan2(pr.vy, pr.vx));
+            if (!pr.pierce) { pr.life = 0; break; }
+          }
+        }
+      } else if (!p.dead && Phaser.Math.Distance.Between(p.x, p.y, pr.sprite.x, pr.sprite.y) < p.radius + pr.radius) {
+        this.damagePlayer(pr.damage);
+        pr.life = 0;
+      }
+      for (const [cx, cy] of COLUMNS) {
+        if (pr.owner === 'enemy' && Phaser.Math.Distance.Between(cx, cy, pr.sprite.x, pr.sprite.y) < COLUMN_R + 4) pr.life = 0;
+      }
+      if (pr.life <= 0) pr.sprite.destroy();
+    }
+    this.projectiles = this.projectiles.filter((pr) => pr.life > 0);
+  }
+
+  private addPool(x: number, y: number) {
+    const img = this.add.image(x, y, 'soulfire').setDepth(DEPTH.pools).setDisplaySize(70, 70).setAlpha(0.45).setTint(0x3a8f80);
+    this.pools.push({ x, y, r: 34, life: 3, img });
+  }
+
+  private updatePools(dt: number) {
+    for (const pl of this.pools) {
+      pl.life -= dt;
+      pl.img.setAlpha(Math.min(0.45, pl.life * 0.4));
+      if (pl.life <= 0) pl.img.destroy();
+    }
+    this.pools = this.pools.filter((pl) => pl.life > 0);
+  }
+
+  // ---------------------------------------------------------------- loot
+
+  private dropLoot(kind: Loot['kind'], x: number, y: number, amount: number, item?: Item) {
+    const extra: Phaser.GameObjects.GameObject[] = [];
+    let sprite: Phaser.GameObjects.Image;
+    if (kind === 'item' && item) {
+      const color = Phaser.Display.Color.HexStringToColor(RARITY[item.rarity].color).color;
+      const glow = this.add.image(x, y, 'glow').setTint(color).setDepth(DEPTH.loot).setBlendMode(Phaser.BlendModes.ADD)
+        .setDisplaySize(item.rarity === 'common' ? 30 : 60, item.rarity === 'common' ? 30 : 60).setAlpha(0.7);
+      sprite = this.add.image(x, y, 'gem').setTint(color).setDepth(DEPTH.loot);
+      const label = this.add.text(x, y - 18, item.name, {
+        fontFamily: '"Cormorant Garamond", Georgia, serif', fontStyle: '600', fontSize: '17px', color: RARITY[item.rarity].color,
+        backgroundColor: 'rgba(20,14,10,0.82)', padding: { x: 6, y: 2 },
+      }).setOrigin(0.5, 1).setDepth(DEPTH.text - 1);
+      extra.push(glow, label);
+      if (item.rarity === 'unique' || item.rarity === 'heroic') {
+        this.tweens.add({ targets: glow, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
+      }
+    } else {
+      sprite = this.add.image(x, y, kind === 'draught' ? 'draught' : kind).setDepth(DEPTH.loot);
+      if (kind === 'toll') {
+        const glow = this.add.image(x, y, 'glow').setTint(VERDIGRIS).setDepth(DEPTH.loot).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(40, 40);
+        extra.push(glow);
+      }
+    }
+    sprite.setScale(0.2);
+    this.tweens.add({ targets: sprite, scale: 1, y: y - 6, duration: 180, ease: 'Back.out', yoyo: false });
+    this.loot.push({ kind, x, y, sprite, extra, amount, item });
+  }
+
+  private updateLoot() {
+    const p = this.player;
+    if (p.dead) return;
+    for (const l of this.loot) {
+      const d = Phaser.Math.Distance.Between(l.x, l.y, p.x, p.y);
+      const reach = l.kind === 'item' ? 34 : 48;
+      if (d > reach) continue;
+      if (l.kind === 'obol') { p.obols += l.amount; this.floatText(l.x, l.y - 10, `+${l.amount} obols`, '#e0b454', 14); }
+      else if (l.kind === 'draught') {
+        if (p.draughts >= MAX_DRAUGHTS) continue;
+        p.draughts++;
+      } else if (l.kind === 'toll') {
+        p.tollCoins = Math.min(3, p.tollCoins + 1);
+        if (p.tollCoins >= 3 && !p.empoweredThrust) { p.empoweredThrust = true; this.floatText(p.x, p.y - 60, 'Your next Thrust is empowered', '#a9e3cf', 18); }
+      } else if (l.item) {
+        const slot = p.bag.findIndex((b) => b === null);
+        if (slot < 0) {
+          if (this.time.now > this.bagFullNotice) { this.hud.toast('Your bag is full. Salvage items with right-click.'); this.bagFullNotice = this.time.now + 3000; }
+          continue;
+        }
+        p.bag[slot] = l.item;
+        this.hud.toast(`Picked up ${l.item.name}`, RARITY[l.item.rarity].color);
+        this.hud.refreshInventory();
+      }
+      l.amount = -1;
+      l.sprite.destroy();
+      l.extra.forEach((o) => o.destroy());
+    }
+    this.loot = this.loot.filter((l) => l.amount !== -1);
+  }
+
+  // ---------------------------------------------------------------- inventory actions (called by the HUD)
+
+  equipFromBag(index: number) {
+    const p = this.player;
+    const item = p.bag[index];
+    if (!item) return;
+    let slot: Slot = item.slots[0];
+    if (item.slots.length > 1) slot = item.slots.find((s) => !p.equipped[s]) ?? item.slots[0];
+    const prev = p.equipped[slot] ?? null;
+    p.equipped[slot] = item;
+    p.bag[index] = prev;
+    this.afterGearChange();
+  }
+
+  unequip(slot: Slot) {
+    const p = this.player;
+    const item = p.equipped[slot];
+    if (!item) return;
+    const free = p.bag.findIndex((b) => b === null);
+    if (free < 0) { this.hud.toast('Your bag is full.'); return; }
+    p.bag[free] = item;
+    delete p.equipped[slot];
+    this.afterGearChange();
+  }
+
+  salvage(index: number) {
+    const p = this.player;
+    const item = p.bag[index];
+    if (!item) return;
+    const v = salvageValue(item);
+    p.obols += v;
+    p.bag[index] = null;
+    this.hud.toast(`Salvaged ${item.name} for ${v} obols`);
+    this.hud.refreshInventory();
+  }
+
+  private afterGearChange() {
+    const p = this.player;
+    const before = p.stats.maxHealth;
+    p.invalidate();
+    const ratio = p.health / before;
+    p.health = Math.min(p.stats.maxHealth, Math.max(1, ratio * p.stats.maxHealth));
+    if (!p.hasUnique('ferrymanObol')) { p.tollCoins = 0; p.empoweredThrust = false; }
+    this.hud.refreshInventory();
+  }
+
+  get bagSize() { return BAG_SIZE; }
+
+  // ---------------------------------------------------------------- drawing
+
+  private drawFx() {
+    const g = this.fx;
+    g.clear();
+    const p = this.player;
+    // Danger telegraphs are always verdigris.
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      if (e.state === 'windup' && e.def.kind === 'melee') {
+        const prog = 1 - e.timer / e.def.windup;
+        g.fillStyle(VERDIGRIS, 0.1 + prog * 0.2);
+        g.slice(e.x, e.y, e.def.attackRange + e.def.radius + 10, e.facing - 0.7, e.facing + 0.7, false);
+        g.fillPath();
+      }
+      if (e.hp < e.maxHp) {
+        const w = e.def.radius * 2.2, x = e.x - w / 2, y = e.y - e.def.radius - 16;
+        g.fillStyle(0x0f0b08, 0.85); g.fillRect(x - 1, y - 1, w + 2, 6);
+        g.fillStyle(0xb2442a, 1); g.fillRect(x, y, w * Math.max(0, e.hp / e.maxHp), 4);
+      }
+      if (e.stun > 0) {
+        g.lineStyle(2, 0xd6a24e, 0.9);
+        const t = this.time.now / 200;
+        for (let i = 0; i < 3; i++) {
+          const a = t + (i * Math.PI * 2) / 3;
+          g.strokeCircle(e.x + Math.cos(a) * 14, e.y - e.def.radius - 4 + Math.sin(a) * 5, 2.5);
+        }
+      }
+    }
+    if (p.warcry > 0 && !p.dead) {
+      g.lineStyle(2, GOLD, 0.25 + 0.15 * Math.sin(this.time.now / 120));
+      g.strokeCircle(p.x, p.y, 44);
+    }
+    if (this.attackTarget?.alive) {
+      const e = this.attackTarget;
+      g.lineStyle(1.5, 0xe0573a, 0.7);
+      g.strokeEllipse(e.x, e.y + 4, e.def.radius * 2.6, e.def.radius * 1.6);
+    }
+  }
+
+  floatText(x: number, y: number, text: string, color: string, size: number) {
+    const t = this.add.text(x, y, text, {
+      fontFamily: '"Cormorant Garamond", Georgia, serif', fontStyle: '700', fontSize: `${size}px`, color,
+      stroke: '#120c08', strokeThickness: 4,
+    }).setOrigin(0.5).setDepth(DEPTH.text);
+    this.tweens.add({ targets: t, y: y - 36, alpha: 0, duration: 900, ease: 'Quad.out', onComplete: () => t.destroy() });
+  }
+}
+
+function rotateToward(from: number, to: number, maxStep: number) {
+  const diff = Phaser.Math.Angle.Wrap(to - from);
+  return from + Phaser.Math.Clamp(diff, -maxStep, maxStep);
+}

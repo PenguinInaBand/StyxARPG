@@ -1,0 +1,28 @@
+// Every piece of art the game loads. To swap in your own drawing, replace the
+// file in public/assets with one of the same name. A .png works too: change
+// the extension here. Templates and sizes are described in ART.md.
+
+export interface ArtEntry {
+  key: string;
+  file: string;
+  /** Size of the source drawing in its own units (the SVG viewBox). */
+  w: number;
+  h: number;
+}
+
+export const HERO_TEMPLATE = { w: 128, h: 176, originX: 64 / 128, originY: 112 / 176 };
+
+export const ART: ArtEntry[] = [
+  { key: 'hoplite-spear', file: 'hero/hoplite-spear.svg', w: 128, h: 176 },
+  { key: 'hoplite-cloak', file: 'hero/hoplite-cloak.svg', w: 128, h: 176 },
+  { key: 'hoplite-tunic', file: 'hero/hoplite-tunic.svg', w: 128, h: 176 },
+  { key: 'hoplite-shield', file: 'hero/hoplite-shield.svg', w: 128, h: 176 },
+  { key: 'hoplite-helmet', file: 'hero/hoplite-helmet.svg', w: 128, h: 176 },
+  { key: 'shade', file: 'enemies/shade.svg', w: 80, h: 80 },
+  { key: 'bone-hoplite', file: 'enemies/bone-hoplite.svg', w: 80, h: 80 },
+  { key: 'lampad', file: 'enemies/lampad.svg', w: 80, h: 80 },
+  { key: 'column', file: 'props/column.svg', w: 64, h: 64 },
+];
+
+/** Art is loaded at this multiple of its source size, then drawn at half, so it stays sharp. */
+export const ART_RES = 2;

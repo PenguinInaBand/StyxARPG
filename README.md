@@ -1,3 +1,48 @@
 # Styx
 
-A top-down action RPG in the browser, set on the shores of the river Styx.
+A top-down action RPG set on the shores of the river Styx, styled like a Renaissance painting. It runs in the browser.
+
+This is the **playable core**: one class (the Hoplite), six skills, three enemy types, loot with random stats, three unique items and an inventory. The design doc covers the full plan: four classes, skill trees, the Charon boss and more.
+
+## Play it locally
+
+You need [Node.js](https://nodejs.org/) 20 or newer.
+
+```sh
+npm install
+npm run dev
+```
+
+Then open the address it prints, usually http://localhost:5173.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| Left click | Move, or attack the enemy you click with Thrust. Hold to keep going. |
+| W A S D | Move with the keyboard |
+| Shift + left click | Thrust in place |
+| Right click | Sweeping Strike (25 Valor) |
+| 1 | Shield Bash: stuns, and breaks a Bone Hoplite's guard |
+| 2 | Phalanx Charge |
+| 3 | War Cry |
+| 4 | Javelin Volley (35 Valor) |
+| Space | Dodge roll |
+| Q | Drink a healing draught |
+| I | Inventory. Click to equip, right-click to salvage. |
+
+## Publish it on GitHub Pages
+
+The workflow in `.github/workflows/deploy.yml` builds and publishes the game every time `main` changes. Turn it on once: in the repository go to **Settings → Pages** and set **Source** to **GitHub Actions**. The game will then be at `https://<your-user>.github.io/StyxARPG/`.
+
+## Where things live
+
+| Path | What it holds |
+| --- | --- |
+| `public/assets/` | All the art. Replace these files with your own drawings. See [ART.md](ART.md). |
+| `src/data/` | Plain data: skills, enemies, items, uniques and the art list. Tuning happens here. |
+| `src/game/GameScene.ts` | The game itself: movement, combat, enemies, loot. |
+| `src/game/player.ts` | The hero's stats and gear. |
+| `src/game/items.ts` | Random item generation. |
+| `src/game/textures.ts` | Floor, lighting, grain and small effects drawn in code. |
+| `src/ui/hud.ts`, `src/style.css` | The HTML interface over the game. |
