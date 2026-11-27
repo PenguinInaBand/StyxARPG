@@ -11,6 +11,7 @@ import { buyPrice, generateItem, refreshUnique, reserveUids, salvageValue, sortI
 import { clearSave, loadSave, writeSave } from './save';
 import { BAG_SIZE, MAX_DRAUGHTS, MAX_LEVEL, Player, TOLL_MAX, xpToNext } from './player';
 import { makeTextures } from './textures';
+import { ELITE_CHANCE, ELITE_REWARD, absorb, cooldownMult, drawElites, eliteIndex, makeElite, onEliteDeath, onEliteHit, rollMods, updateElite, updateHazards, type EliteState, type Hazard } from './elites';
 import { log } from '../logger';
 
 export const WORLD_W = 2600;
@@ -48,6 +49,11 @@ export interface Enemy {
   stun: number;
   /** The hero's level when it spawned. Sets its health, damage and experience. */
   level: number;
+  elite?: EliteState;
+  /** Swift elites move faster. */
+  speedMult?: number;
+  /** Called up by a Mourning elite: gives experience but no loot. */
+  summoned?: boolean;
   knock: { vx: number; vy: number; t: number } | null;
   alive: boolean;
   pack: number;
@@ -123,6 +129,7 @@ export class GameScene extends Phaser.Scene {
   projectiles: Projectile[] = [];
   loot: Loot[] = [];
   pools: Pool[] = [];
+  hazards: Hazard[] = [];
   walls: Wall[] = [];
   zones: Zone[] = [];
   tethers: Tether[] = [];
@@ -399,6 +406,7 @@ export class GameScene extends Phaser.Scene {
     this.updatePools(dt);
     this.updateWalls(dt);
     updateOracle(this, dt);
+    updateHazards(this, dt);
     this.updateLoot();
     this.updateRespawns(dt);
     this.drawFx();
@@ -967,6 +975,7 @@ export class GameScene extends Phaser.Scene {
     const crit = !opts.dot && (opts.forceCrit || Math.random() < p.stats.crit + (opts.critBonus ?? 0));
     if (crit) dmg *= 1 + p.stats.critDmg;
     dmg = Math.max(1, Math.round(dmg));
+    if (e.elite) dmg = Math.round(absorb(this, e, dmg));
     e.hp -= dmg;
     // Thread of Fate: share the hit with every other bound enemy.
     if (e.tether && !opts.shared) {
@@ -1012,6 +1021,7 @@ export class GameScene extends Phaser.Scene {
     }
     const dmg = Math.max(1, Math.round(taken));
     p.health -= dmg;
+    if (source?.elite) onEliteHit(this, source, dmg);
     this.floatText(p.x + (Math.random() - 0.5) * 16, p.y - 40, `${dmg}`, '#e0573a', 18);
     this.cameras.main.shake(70, 0.0025);
     for (const part of Object.values(p.parts)) part.setTint(0xff9a80);
@@ -1041,19 +1051,30 @@ export class GameScene extends Phaser.Scene {
     e.alive = false;
     log('KILL', `${e.def.name} (pack ${e.pack})`);
     e.glow?.destroy();
+    onEliteDeath(this, e);
     this.tweens.add({ targets: e.sprite, alpha: 0, scale: e.baseScale * 0.6, duration: 260, onComplete: () => e.sprite.destroy() });
     const count = this.packCounts.get(e.pack);
     if (count !== undefined) {
       if (count <= 1) { this.packCounts.delete(e.pack); this.respawnTimers.push(8); }
       else this.packCounts.set(e.pack, count - 1);
     }
-    this.gainXp(enemyXp(e.def, e.level));
+    const reward = e.elite ? ELITE_REWARD : 1;
+    this.gainXp(enemyXp(e.def, e.level) * reward);
     this.gainToll();
     oracleOnKill(this, e);
     if (this.sr('feast')) this.heal(this.player.stats.maxHealth * 0.02 * this.sr('feast'));
     if (this.player.bloodlust > 0 && this.up('bloodlust', 0)) this.player.bloodlust += 1;
 
+    if (e.summoned) return;
     const lvl = this.player.level;
+    if (e.elite) {
+      // Elites always drop an item with much better odds, often a second, and a big purse.
+      this.dropLoot('obol', e.x, e.y, Math.ceil((2 + Math.random() * 6) * (1 + lvl * 0.3) * 1.4 * reward));
+      this.dropLoot('item', e.x - 14, e.y - 4, 1, generateItem(lvl, 1.6, this.cls));
+      if (Math.random() < 0.5) this.dropLoot('item', e.x + 16, e.y + 8, 1, generateItem(lvl, 1.6, this.cls));
+      if (Math.random() < 0.35) this.dropLoot('draught', e.x + 4, e.y + 18, 1);
+      return;
+    }
     // About 2.5x the old gold: drops more often, and tougher foes carry more.
     const purse = e.def.id === 'shade' ? 1 : 1.4;
     if (Math.random() < 0.75) this.dropLoot('obol', e.x, e.y, Math.ceil((2 + Math.random() * 6) * (1 + lvl * 0.3) * purse));
@@ -1131,13 +1152,15 @@ export class GameScene extends Phaser.Scene {
     const id = this.nextPackId++;
     log('SPAWN', `pack ${id}: ${comp.join(', ')} at ${Math.round(cx)},${Math.round(cy)}`);
     this.packCounts.set(id, comp.length);
+    const elite = Math.random() < ELITE_CHANCE ? eliteIndex(comp) : -1;
     comp.forEach((eid, i) => {
       const a = (i / comp.length) * Math.PI * 2;
-      this.spawnEnemy(eid, cx + Math.cos(a) * 60, cy + Math.sin(a) * 60, id);
+      const e = this.spawnEnemy(eid, cx + Math.cos(a) * 60, cy + Math.sin(a) * 60, id);
+      if (i === elite) makeElite(this, e, rollMods(this.player.level));
     });
   }
 
-  private spawnEnemy(id: EnemyId, x: number, y: number, pack: number) {
+  spawnEnemy(id: EnemyId, x: number, y: number, pack: number): Enemy {
     const def = ENEMIES[id];
     const lvl = this.player.level;
     const baseScale = def.scale / ART_RES;
@@ -1154,6 +1177,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.moveCircle(e, def.radius, 0, 0);
     this.enemies.push(e);
+    return e;
   }
 
   private updateEnemies(dt: number) {
@@ -1166,6 +1190,7 @@ export class GameScene extends Phaser.Scene {
       const toPlayer = Math.atan2(dy, dx);
       const ts = this.enemyTimeScale(e);
       e.timer -= dt * ts;
+      updateElite(this, e, dt);
       if (e.mark > 0) e.mark = Math.max(0, e.mark - dt);
       if (e.burn) {
         e.burn.timer -= dt;
@@ -1203,7 +1228,7 @@ export class GameScene extends Phaser.Scene {
       }
 
       const slowed = this.pools.some((pl) => Phaser.Math.Distance.Between(pl.x, pl.y, e.x, e.y) < pl.r);
-      const speed = def.speed * (slowed ? 0.5 : 1) * ts;
+      const speed = def.speed * (e.speedMult ?? 1) * (slowed ? 0.5 : 1) * ts;
 
       if (p.dead) { e.state = 'idle'; }
       switch (e.state) {
@@ -1243,7 +1268,7 @@ export class GameScene extends Phaser.Scene {
               e.glow?.setVisible(false);
             }
             e.state = 'recover';
-            e.timer = def.attackCooldown;
+            e.timer = def.attackCooldown * cooldownMult(e);
           }
           break;
         }
@@ -1721,7 +1746,7 @@ export class GameScene extends Phaser.Scene {
         g.slice(e.x, e.y, e.def.attackRange + e.def.radius + 10, e.facing - 0.7, e.facing + 0.7, false);
         g.fillPath();
       }
-      if (e.hp < e.maxHp) {
+      if (e.hp < e.maxHp && !e.elite) {
         const w = e.def.radius * 2.2, x = e.x - w / 2, y = e.y - e.def.radius - 16;
         g.fillStyle(0x0f0b08, 0.85); g.fillRect(x - 1, y - 1, w + 2, 6);
         g.fillStyle(0xb2442a, 1); g.fillRect(x, y, w * Math.max(0, e.hp / e.maxHp), 4);
@@ -1736,6 +1761,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     drawOracle(this, g);
+    drawElites(this, g);
     // Bronze Wall: a row of round shields, drawn in code until there is art for it.
     for (const w of this.walls) {
       const a = Math.min(1, w.life * 2);
