@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Styx</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600&display=swap">
+</head>
+<body>
+  <div id="game"></div>
+
+  <div id="hud">
+    <div class="topleft">
+      <div class="level">Level <b id="lvl">1</b></div>
+      <div class="xp"><i id="xpFill"></i></div>
+    </div>
+    <div class="topright">
+      <span class="coin" aria-hidden="true"></span><b id="obols">0</b><span class="muted">obols</span>
+      <button id="invBtn" type="button">Inventory <kbd>I</kbd></button>
+      <button id="helpBtn" type="button" aria-label="Controls">?</button>
+    </div>
+    <div id="buffs"></div>
+    <div id="toast" role="status"></div>
+
+    <div class="bottom">
+      <div class="stat hp">
+        <div class="lbl"><span>Health</span><span id="hpText"></span></div>
+        <div class="bar"><i id="hpFill"></i></div>
+        <div class="sub">Draughts <b id="draughts">3</b> <kbd>Q</kbd></div>
+      </div>
+      <div class="skills" id="skills"></div>
+      <div class="stat res">
+        <div class="lbl"><span>Valor</span><span id="valorText"></span></div>
+        <div class="bar"><i id="valorFill"></i></div>
+        <div class="sub" id="toll" hidden></div>
+      </div>
+    </div>
+
+    <section id="inventory" class="panel" hidden aria-label="Inventory">
+      <header><h2>Inventory</h2><button id="invClose" type="button" aria-label="Close">×</button></header>
+      <div class="inv-body">
+        <div>
+          <h3>Equipped</h3>
+          <div id="equipped" class="equip-grid"></div>
+          <h3>Attributes</h3>
+          <div id="statList" class="stat-list"></div>
+        </div>
+        <div>
+          <h3>Bag</h3>
+          <div id="bag" class="bag-grid"></div>
+          <p class="hint">Click an item to equip it. Right-click to salvage it for obols.</p>
+        </div>
+      </div>
+    </section>
+
+    <div id="tooltip" class="tooltip" hidden></div>
+
+    <div id="death" class="modal" hidden>
+      <div class="card">
+        <h2>You fell on the shore</h2>
+        <p id="deathText"></p>
+        <button id="respawn" type="button" class="primary">Rise again</button>
+      </div>
+    </div>
+
+    <div id="intro" class="modal">
+      <div class="card wide">
+        <span class="eyebrow">Shores of the Styx · playable core</span>
+        <h1>Styx</h1>
+        <p>You are a Hoplite, washed up on the banks of the river of the dead. Shades, Bone Hoplites and torch-bearing Lampads stand between you and the ferry.</p>
+        <div class="controls">
+          <div><kbd>Left click</kbd><span>Move, or attack an enemy with Thrust. Hold to keep going.</span></div>
+          <div><kbd>W A S D</kbd><span>Move with the keyboard instead</span></div>
+          <div><kbd>Shift + click</kbd><span>Thrust in place</span></div>
+          <div><kbd>Right click</kbd><span>Sweeping Strike (25 Valor)</span></div>
+          <div><kbd>1 2 3 4</kbd><span>Shield Bash, Phalanx Charge, War Cry, Javelin Volley</span></div>
+          <div><kbd>Space</kbd><span>Dodge roll</span></div>
+          <div><kbd>Q</kbd><span>Drink a healing draught</span></div>
+          <div><kbd>I</kbd><span>Inventory</span></div>
+        </div>
+        <p class="note">Verdigris green always means danger. Gold always means loot.</p>
+        <button id="start" type="button" class="primary">Enter the Underworld</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

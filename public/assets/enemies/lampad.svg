@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 80 80">
+<!-- Enemy template: 80 x 80 units, centred on the origin, facing up. Torch-bearing nymph of the Underworld. -->
+<defs><radialGradient id="soul"><stop offset="0" stop-color="#c8f2e2" stop-opacity=".8"/><stop offset=".3" stop-color="#7cc4ae" stop-opacity=".45"/><stop offset="1" stop-color="#7cc4ae" stop-opacity="0"/></radialGradient><radialGradient id="robe" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#5b6d8f"/><stop offset=".55" stop-color="#2c3a5a"/><stop offset="1" stop-color="#121826"/></radialGradient><linearGradient id="wood" x1="0" x2="1"><stop offset="0" stop-color="#5a3920"/><stop offset=".45" stop-color="#c79a63"/><stop offset="1" stop-color="#4a2e18"/></linearGradient></defs>
+<circle cx="16" cy="-22" r="18" fill="url(#soul)"/>
+<path d="M-20 -2 Q-22 18 0 22 Q22 18 20 -2 Q10 6 -20 -2Z" fill="url(#robe)"/>
+<ellipse rx="17" ry="11" fill="url(#robe)"/>
+<g fill="none" stroke="#9fb0d0" stroke-width="1" opacity=".35"><path d="M-10 -6 Q-8 4 -12 14"/><path d="M6 -6 Q8 6 4 16"/></g>
+<circle r="8" fill="#1d1712"/><path d="M-8 0 Q-6 10 0 12 Q6 10 8 0" fill="#2c2119"/>
+<rect x="13" y="-24" width="3" height="20" rx="1.5" fill="url(#wood)"/>
+<path d="M14.5 -36 Q21 -28 17 -22 Q14.5 -19 12 -22 Q8 -28 14.5 -36Z" fill="#7cc4ae"/>
+<path d="M14.5 -31 Q17 -27 15.5 -24 Q14.5 -23 13.5 -24 Q12 -27 14.5 -31Z" fill="#e6fff6"/>
+</svg>

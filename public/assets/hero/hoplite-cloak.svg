@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-64 -112 128 176">
+<!-- Hero template: 128 x 176 units, the character stands on the origin (0,0) and faces up. Keep this viewBox so every part lines up. -->
+<defs><radialGradient id="cinnabar" cx=".3" cy=".25" r=".95"><stop offset="0" stop-color="#e07a55"/><stop offset=".5" stop-color="#a73a22"/><stop offset="1" stop-color="#4e170c"/></radialGradient></defs>
+<path d="M-34 -6 Q-38 24 -12 33 Q12 38 30 22 Q36 8 30 -8 Q4 6 -34 -6Z" fill="url(#cinnabar)"/>
+<g fill="none" stroke="#3a0f07" stroke-width="1.6" stroke-linecap="round" opacity=".45"><path d="M-24 6 Q-22 20 -12 28"/><path d="M-8 8 Q-6 22 2 31"/><path d="M8 6 Q12 18 20 25"/></g>
+<g fill="none" stroke="#f5a27c" stroke-width="1.2" stroke-linecap="round" opacity=".35"><path d="M-18 4 Q-16 16 -8 24"/><path d="M0 6 Q2 18 10 26"/></g>
+</svg>

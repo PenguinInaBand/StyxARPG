@@ -1,0 +1,53 @@
+# Art guide
+
+Every drawing in the game is a file in `public/assets/`. To use your own art, save over the file with the same name and reload the game. Nothing else needs to change.
+
+The current files are stand-ins drawn as SVG. You can replace them with SVG or PNG. If you use PNG, change the file extension for that entry in `src/data/art.ts`.
+
+## Rules for every drawing
+
+- Seen from directly above.
+- Facing **up** (north). The game rotates it to face the right way.
+- Light falls from the top left. Shade with 2 or 3 soft tones, without heavy black outlines.
+- Transparent background.
+- Stick to the palette: umber, flagstone, marble, bronze ochre, cinnabar, lapis, verdigris and gold leaf. Verdigris is only for danger and Underworld magic, and gold is only for loot.
+
+## Hero parts
+
+The Hoplite is made of 5 separate parts, which the game moves to animate attacks. Every part uses the **same canvas**, so they line up when stacked.
+
+- Canvas: **128 × 176** units (or 256 × 352 px for PNG).
+- The character stands at the point **64 from the left, 112 from the top**. That point is the centre of the body.
+- Draw each part where it sits on the finished character, and leave the rest of the canvas empty.
+
+| File | Part | Notes |
+| --- | --- | --- |
+| `hero/hoplite-spear.svg` | Spear | In the right hand. The game slides it forward for Thrust and swings it for Sweeping Strike. |
+| `hero/hoplite-cloak.svg` | Cloak | Behind the body. |
+| `hero/hoplite-tunic.svg` | Tunic, shoulders and right hand | |
+| `hero/hoplite-shield.svg` | Shield | On the left arm. The game pushes it forward for Shield Bash. |
+| `hero/hoplite-helmet.svg` | Helmet and crest | Drawn on top of everything. |
+
+Stacking order, bottom to top: spear, cloak, tunic, shield, helmet.
+
+## Enemies
+
+- Canvas: **80 × 80** units (or 160 × 160 px for PNG), centred, facing up.
+- The game scales each enemy (see `scale` in `src/data/enemies.ts`).
+
+| File | Enemy | Notes |
+| --- | --- | --- |
+| `enemies/shade.svg` | Shade | Small and ghostly. Comes in swarms. |
+| `enemies/bone-hoplite.svg` | Bone Hoplite | The shield must be at the front (top), since it blocks hits from that side. |
+| `enemies/lampad.svg` | Lampad | Keep the torch at the top right, about (16, -30) from the centre. The attack glow is placed there. |
+
+## Props and items
+
+| Files | Canvas | Notes |
+| --- | --- | --- |
+| `props/column.svg` | 64 × 64 | Column stump from above. |
+| `items/*.svg` | 64 × 64 | One icon per item type: helmet, breastplate, bracers, greaves, sandals, amulet, ring, spear, shield. The interface adds a coloured frame for rarity, so don't draw rarity into the icon. |
+
+## Drawn in code (not art files)
+
+The floor, the river, the torchlight and dark edges, the fresco grain, coins, draughts, javelins and spell effects are made in `src/game/textures.ts`. They can become art files later if you want to draw them.

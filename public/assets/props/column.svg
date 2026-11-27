@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-32 -32 64 64">
+<!-- Column stump seen from above. -->
+<defs><radialGradient id="marble" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#fbf6ec"/><stop offset=".55" stop-color="#d9cdb7"/><stop offset="1" stop-color="#8e8170"/></radialGradient></defs>
+<circle r="25" fill="url(#marble)"/>
+<circle r="21" fill="none" stroke="#8e8170" stroke-width="2.2" stroke-dasharray="3.2 2.4" opacity=".7"/>
+<circle r="13" fill="url(#marble)" stroke="#a89a85" stroke-width="1"/>
+</svg>

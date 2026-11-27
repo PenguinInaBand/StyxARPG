@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-64 -112 128 176">
+<!-- Hero template: 128 x 176 units, the character stands on the origin (0,0) and faces up. Keep this viewBox so every part lines up. -->
+<defs><radialGradient id="cinnabar" cx=".3" cy=".25" r=".95"><stop offset="0" stop-color="#e07a55"/><stop offset=".5" stop-color="#a73a22"/><stop offset="1" stop-color="#4e170c"/></radialGradient><radialGradient id="bronze" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#f6dc9a"/><stop offset=".35" stop-color="#c89344"/><stop offset=".8" stop-color="#6e4719"/><stop offset="1" stop-color="#3d260c"/></radialGradient></defs>
+<path d="M-5 -24 Q0 -28 5 -24 L5 22 Q0 26 -5 22Z" fill="url(#cinnabar)"/>
+<g stroke="#3a0f07" stroke-width=".8" opacity=".5"><path d="M-2.5 -22 V20 M0 -25 V23 M2.5 -22 V20"/></g>
+<circle r="12.5" fill="url(#bronze)"/>
+<path d="M-5 -24 Q0 -28 5 -24 L5 -8 Q0 -6 -5 -8Z" fill="url(#cinnabar)"/>
+<ellipse cx="-5" cy="-5" rx="4" ry="2.6" fill="#fff6d8" opacity=".55" transform="rotate(-30 -5 -5)"/>
+</svg>
