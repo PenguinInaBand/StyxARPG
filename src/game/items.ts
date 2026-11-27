@@ -43,6 +43,22 @@ function rollRarity(bonus = 0): Rarity {
 }
 
 /** A random item for a class: weapons and uniques of other classes never drop. */
+function uniqueAffixes(stats: Partial<Record<StatKey, number>>, level: number) {
+  return Object.entries(stats).map(([k, v]) => ({
+    key: k as StatKey, value: STATS[k as StatKey].scales ? (v as number) * levelScale(level) : (v as number),
+  }));
+}
+
+/** Bring a saved unique up to date when its design changes, keeping its item level. */
+export function refreshUnique(item: Item) {
+  const u = item.unique && UNIQUES.find((x) => x.id === item.unique);
+  if (!u) return;
+  item.name = u.name;
+  item.power = u.power;
+  item.flavor = u.flavor;
+  item.affixes = uniqueAffixes(u.stats, item.level);
+}
+
 export function generateItem(level: number, rarityBonus = 0, cls: ClassId = 'hoplite'): Item {
   const rarity = rollRarity(rarityBonus);
   if (rarity === 'unique') {
@@ -51,9 +67,7 @@ export function generateItem(level: number, rarityBonus = 0, cls: ClassId = 'hop
     return {
       uid: nextUid++, name: u.name, type: u.type, rarity, level, slots: base.slots,
       implicit: scaleImplicit(base.implicit, level),
-      affixes: Object.entries(u.stats).map(([k, v]) => ({
-        key: k as StatKey, value: STATS[k as StatKey].scales ? (v as number) * levelScale(level) : (v as number),
-      })),
+      affixes: uniqueAffixes(u.stats, level),
       unique: u.id, power: u.power, flavor: u.flavor,
     };
   }

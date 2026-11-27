@@ -41,6 +41,15 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   },
 };
 
+/**
+ * Enemies spawn at the hero's level. Each level their experience grows by the same factor as the experience a level
+ * needs, so a level always takes about the same number of kills (roughly five packs).
+ */
+export const levelGrowth = (level: number) => Math.pow(1.3, level - 1);
+export const enemyXp = (def: EnemyDef, level: number) => Math.round(def.xp * levelGrowth(level));
+export const enemyHealth = (def: EnemyDef, level: number) => Math.round(def.hp * (1 + (level - 1) * 0.3));
+export const enemyDamage = (def: EnemyDef, level: number) => def.damage * (1 + (level - 1) * 0.17);
+
 /** Packs that spawn around the shore. */
 export const PACKS: EnemyId[][] = [
   ['shade', 'shade', 'shade', 'shade', 'shade', 'shade'],

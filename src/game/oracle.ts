@@ -69,13 +69,7 @@ export function castOracle(s: GameScene, id: SkillId, angle: number, dmg: number
         fireSunbolt(s, p.x + ox, p.y + oy, angle, dmg, true);
       }
       s.tweens.add({ targets: p.parts.spear, y: -10, duration: 70, yoyo: true });
-      if (p.empoweredThrust) {
-        // Obol of the Ferryman works for the Oracle too.
-        p.empoweredThrust = false;
-        p.tollCoins = 0;
-        s.fireProjectile('wave', p.x, p.y, angle, 620, 1.3, 42, 'player', st.weaponDamage * 2.6, true, 1.2);
-        s.floatText(p.x, p.y - 50, 'The toll is paid', '#a9e3cf', 20);
-      }
+      if (p.empoweredThrust) s.payToll(angle); // Obol of the Ferryman works for the Oracle too.
       break;
     }
     case 'lance': {

@@ -1,15 +1,15 @@
 import Phaser from 'phaser';
 import { ART, ART_RES } from '../data/art';
-import { ENEMIES, PACKS, type EnemyDef, type EnemyId } from '../data/enemies';
+import { ENEMIES, PACKS, enemyDamage, enemyHealth, enemyXp, type EnemyDef, type EnemyId } from '../data/enemies';
 import { RARITY, type Slot } from '../data/items';
 import { SKILL_BY_ID, SPEED_SCALED, rankScale, type BarSlot, type SkillId } from '../data/skills';
 import { resetCost, type NodeId } from '../data/tree';
 import { currentClass, type ClassId } from '../data/classes';
 import { castOracle, drawOracle, oracleDamageMult, oracleOnKill, updateOracle, type Zone, type Tether } from './oracle';
 import type { Hud } from '../ui/hud';
-import { buyPrice, generateItem, reserveUids, salvageValue, sortItems, type Item, type SortMode } from './items';
+import { buyPrice, generateItem, refreshUnique, reserveUids, salvageValue, sortItems, type Item, type SortMode } from './items';
 import { clearSave, loadSave, writeSave } from './save';
-import { BAG_SIZE, MAX_DRAUGHTS, MAX_LEVEL, Player, earlyXpBonus, xpToNext } from './player';
+import { BAG_SIZE, MAX_DRAUGHTS, MAX_LEVEL, Player, TOLL_MAX, xpToNext } from './player';
 import { makeTextures } from './textures';
 import { log } from '../logger';
 
@@ -46,6 +46,8 @@ export interface Enemy {
   timer: number;
   facing: number;
   stun: number;
+  /** The hero's level when it spawned. Sets its health, damage and experience. */
+  level: number;
   knock: { vx: number; vy: number; t: number } | null;
   alive: boolean;
   pack: number;
@@ -618,12 +620,7 @@ export class GameScene extends Phaser.Scene {
             });
           });
         }
-        if (p.empoweredThrust) {
-          p.empoweredThrust = false;
-          p.tollCoins = 0;
-          this.fireProjectile('wave', p.x, p.y, angle, 620, 1.3, 42, 'player', st.weaponDamage * 2.6, true, 1.2);
-          this.floatText(p.x, p.y - 50, 'The toll is paid', '#a9e3cf', 20);
-        }
+        if (p.empoweredThrust) this.payToll(angle);
         break;
       }
       case 'sweep': {
@@ -900,6 +897,34 @@ export class GameScene extends Phaser.Scene {
     return n;
   }
 
+  /** Obol of the Ferryman: kills and blocks pay a toll coin. Each coin held adds damage; a full purse empowers the next primary attack. */
+  gainToll() {
+    const p = this.player;
+    if (!p.hasUnique('ferrymanObol') || p.tollCoins >= TOLL_MAX) return;
+    p.tollCoins++;
+    p.invalidate();
+    this.floatText(p.x + 18, p.y - 40, `Toll ${p.tollCoins}/${TOLL_MAX}`, '#a9e3cf', 13);
+    if (p.tollCoins >= TOLL_MAX && !p.empoweredThrust) {
+      p.empoweredThrust = true;
+      this.floatText(p.x, p.y - 60, `Your next ${SKILL_BY_ID[this.primary].name} parts the Styx`, '#a9e3cf', 18);
+    }
+  }
+
+  /** Spend a full purse: three piercing waves of Styx water that stun what they touch. */
+  payToll(angle: number) {
+    const p = this.player;
+    const dmg = p.stats.weaponDamage * 4; // the full purse's damage bonus counts for the waves
+    p.empoweredThrust = false;
+    p.tollCoins = 0;
+    p.invalidate();
+    for (const off of [-0.3, 0, 0.3]) {
+      this.fireProjectile('wave', p.x, p.y, angle + off, 640, 1.3, 56, 'player', dmg, true, 1.6,
+        { onHit: (e) => { e.stun = Math.max(e.stun, 0.8); } });
+    }
+    this.cameras.main.shake(140, 0.004);
+    this.floatText(p.x, p.y - 50, 'The toll is paid', '#a9e3cf', 20);
+  }
+
   fireProjectile(tex: string, x: number, y: number, angle: number, speed: number, life: number, radius: number,
     owner: 'player' | 'enemy', damage: number, pierce: boolean, scale: number,
     extra: Pick<Projectile, 'source' | 'valorOnHit' | 'returning' | 'onHit' | 'lightning' | 'trail'> = {}) {
@@ -972,10 +997,7 @@ export class GameScene extends Phaser.Scene {
       this.floatText(p.x, p.y - 44, 'Blocked', '#d6a24e', 18);
       this.tweens.add({ targets: p.parts.shield, scale: 0.6, duration: 70, yoyo: true });
       this.onBlock(source);
-      if (p.hasUnique('ferrymanObol')) {
-        const a = Math.random() * Math.PI * 2;
-        this.dropLoot('toll', p.x + Math.cos(a) * 60, p.y + Math.sin(a) * 60, 1);
-      }
+      this.gainToll();
       return;
     }
     let taken = amount * (100 / (100 + p.stats.armor));
@@ -1025,7 +1047,8 @@ export class GameScene extends Phaser.Scene {
       if (count <= 1) { this.packCounts.delete(e.pack); this.respawnTimers.push(8); }
       else this.packCounts.set(e.pack, count - 1);
     }
-    this.gainXp(Math.round(e.def.xp * (1 + (this.player.level - 1) * 0.25)));
+    this.gainXp(enemyXp(e.def, e.level));
+    this.gainToll();
     oracleOnKill(this, e);
     if (this.sr('feast')) this.heal(this.player.stats.maxHealth * 0.02 * this.sr('feast'));
     if (this.player.bloodlust > 0 && this.up('bloodlust', 0)) this.player.bloodlust += 1;
@@ -1044,7 +1067,6 @@ export class GameScene extends Phaser.Scene {
     const p = this.player;
     if (p.level >= MAX_LEVEL) return;
     const startLevel = p.level;
-    n = Math.round(n * earlyXpBonus(p.level));
     p.xp += n;
     while (p.level < MAX_LEVEL && p.xp >= xpToNext(p.level)) {
       p.xp -= xpToNext(p.level);
@@ -1121,9 +1143,9 @@ export class GameScene extends Phaser.Scene {
     const baseScale = def.scale / ART_RES;
     const sprite = this.add.image(x, y, def.art).setScale(baseScale).setDepth(DEPTH.enemies).setAlpha(0);
     this.tweens.add({ targets: sprite, alpha: 1, duration: 500 });
-    const maxHp = Math.round(def.hp * (1 + (lvl - 1) * 0.24));
+    const maxHp = enemyHealth(def, lvl);
     const e: Enemy = {
-      def, sprite, x, y, hp: maxHp, maxHp, damage: def.damage * (1 + (lvl - 1) * 0.15),
+      def, level: lvl, sprite, x, y, hp: maxHp, maxHp, damage: enemyDamage(def, lvl),
       state: 'idle', timer: Math.random(), facing: Math.random() * Math.PI * 2, stun: 0, knock: null, alive: true, pack, baseScale,
       bleed: null, wallTick: 0, burn: null, mark: 0, tether: null, foretoldHit: false, frozenBy: null,
     };
@@ -1412,8 +1434,7 @@ export class GameScene extends Phaser.Scene {
         if (p.draughts >= MAX_DRAUGHTS) continue;
         p.draughts++;
       } else if (l.kind === 'toll') {
-        p.tollCoins = Math.min(3, p.tollCoins + 1);
-        if (p.tollCoins >= 3 && !p.empoweredThrust) { p.empoweredThrust = true; this.floatText(p.x, p.y - 60, 'Your next Thrust is empowered', '#a9e3cf', 18); }
+        this.gainToll();
       } else if (l.item && (l.item.rarity === 'common' || l.item.rarity === 'blessed') && this.autoSalvage[l.item.rarity]) {
         const v = this.salvageItem(l.item);
         this.floatText(l.x, l.y - 14, `Salvaged +${v} obols`, RARITY[l.item.rarity].color, 14);
@@ -1651,7 +1672,8 @@ export class GameScene extends Phaser.Scene {
     const p = this.player;
     if (data) {
       p.level = data.level;
-      p.xp = data.xp;
+      // Experience needs changed with level scaling, so an old save can hold more than its level needs.
+      p.xp = Math.min(data.xp, xpToNext(p.level) - 1);
       p.obols = data.obols;
       p.draughts = data.draughts;
       p.equipped = data.equipped;
@@ -1670,6 +1692,7 @@ export class GameScene extends Phaser.Scene {
       }
       const all = [...Object.values(p.equipped), ...p.bag, ...this.shopStock, ...this.buyback].filter((i): i is Item => !!i);
       reserveUids(all);
+      all.forEach(refreshUnique);
       p.invalidate();
       p.health = p.stats.maxHealth;
       log('LOAD', `level ${p.level}, ${p.obols} obols, saved ${data.savedAt}`);

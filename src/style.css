@@ -120,7 +120,16 @@ kbd { font-family: var(--body); font-size: 11px; font-weight: 600; padding: 1px 
 .tooltip p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--marble); }
 .tooltip .unique { color: var(--verdigris); font-size: 13px; line-height: 1.5; }
 .tooltip .flavor { font-family: var(--display); font-style: italic; font-size: 16px; color: var(--marble-dim); }
-.tooltip .compare { font-size: 12px; color: #d6a24e; }
+.tooltip .compare { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid rgba(138,106,50,.5); }
+.tooltip .cmp-head { font-size: 12px; color: var(--marble-dim); }
+.tooltip .cmp-head b { font-weight: 600; }
+.tooltip ul.delta li.up { color: #7fd28a; }
+.tooltip ul.delta li.down { color: #e0705a; }
+.tooltip ul.delta li.up::before { content: "▲"; color: #7fd28a; }
+.tooltip ul.delta li.down::before { content: "▼"; color: #e0705a; }
+.tooltip .same { font-size: 12px; color: var(--marble-dim); font-style: italic; }
+.tooltip.side { width: 260px; opacity: .92; }
+.tooltip .eq-band { align-self: flex-start; font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--marble-dim); }
 
 /* Modals */
 .modal { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(12, 8, 6, .72); backdrop-filter: blur(3px); padding: 16px; }
