@@ -19,7 +19,7 @@ Then open the address it prints, usually http://localhost:5173.
 
 | Input | Action |
 | --- | --- |
-| Left click | Move, or attack the enemy you click with Thrust. Hold to keep going. |
+| Left click | Move, or attack the enemy you click with Thrust. Hold it to keep moving toward the cursor while auto-attacking anything in reach. |
 | W A S D | Move with the keyboard |
 | Shift + left click | Thrust in place |
 | Right click | Sweeping Strike (25 Valor) |
@@ -30,6 +30,10 @@ Then open the address it prints, usually http://localhost:5173.
 | Space | Dodge roll |
 | Q | Drink a healing draught |
 | I | Inventory. Click to equip, right-click to salvage. |
+
+## If the game crashes
+
+The game keeps a log of what happened, even if the tab freezes. Click **Log** in the top right to download it at any time. If a session ends unexpectedly, the next time you open the game it offers that session's log to copy or download.
 
 ## Publish it on GitHub Pages
 

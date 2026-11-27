@@ -62,9 +62,17 @@ kbd { font-family: var(--body); font-size: 11px; font-weight: 600; padding: 1px 
   background: radial-gradient(circle at 35% 30%, #3a2c20, #140f0b 70%);
   box-shadow: 0 0 0 2px #120d09, 0 0 0 4px #b08840, 0 0 0 6px #4a3418, 0 6px 14px rgba(0,0,0,.6); }
 .slot svg { width: 30px; height: 30px; }
-.slot .cd { position: absolute; inset: 0; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-weight: 700; font-size: 20px; color: #f0dcae; }
+.slot .cd { position: absolute; inset: 0; border-radius: 50%; }
+.slot svg { transition: filter .15s, opacity .15s; }
+.slot.cooling { box-shadow: 0 0 0 2px #120d09, 0 0 0 4px #4a3a22, 0 0 0 6px #2a1e10, 0 6px 14px rgba(0,0,0,.6); }
+.slot.cooling svg { filter: grayscale(1) brightness(.55); }
+.slot .num { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--display); font-weight: 700; font-size: 24px; color: #fff4dc; text-shadow: 0 0 6px #000, 0 0 2px #000; font-variant-numeric: tabular-nums; }
+.slot .cost { position: absolute; top: -8px; right: -8px; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 11px; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: #1c2a4a; border: 1px solid #6283c4; color: #dfe8ff; }
+.slot.nocost .cost { background: #4a1a10; border-color: #e0573a; color: #ffd9cc; }
+.slot.ready { animation: ready .45s ease-out; }
+@keyframes ready { 0% { box-shadow: 0 0 0 2px #120d09, 0 0 0 4px #fff1c2, 0 0 0 6px #b08840, 0 0 24px 8px rgba(240,209,137,.8); transform: scale(1.12); } 100% { transform: none; } }
 .slot .key { position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); font-family: var(--display); font-weight: 700; font-size: 14px; color: var(--marble-dim); }
-.slot.nocost svg { opacity: .35; }
+.slot.nocost svg { opacity: .4; }
 .slot.denied { animation: denied .3s; }
 @keyframes denied { 0%, 100% { transform: none; } 30% { transform: translateX(-3px); } 60% { transform: translateX(3px); } }
 
@@ -127,3 +135,8 @@ kbd { font-family: var(--body); font-size: 11px; font-weight: 600; padding: 1px 
 .primary { align-self: flex-start; background: linear-gradient(180deg, #c9583a, #7e2a18); border: 1px solid #f0d189; padding: 10px 22px; font-family: var(--display); font-size: 20px; font-weight: 700; color: #fff4dc; box-shadow: 0 0 0 3px #18120d, 0 0 0 4px #8a6a32; }
 .primary:hover { filter: brightness(1.15); }
 .primary:focus-visible, button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+#crash { position: fixed; left: 16px; bottom: 16px; z-index: 50; max-width: min(560px, calc(100vw - 32px)); padding: 14px 16px; background: #2a120a; border: 1px solid #e0573a; color: #ffd9cc; font-size: 13px; display: flex; flex-direction: column; gap: 8px; }
+#crash pre { margin: 0; max-height: 200px; overflow: auto; white-space: pre-wrap; font-size: 11px; color: #f3e2d8; user-select: text; }
+#crash .row { display: flex; gap: 8px; flex-wrap: wrap; }
+#crash button { background: none; border: 1px solid #e0573a; padding: 4px 10px; }

@@ -7,12 +7,15 @@ import type { Hud } from '../ui/hud';
 import { generateItem, salvageValue, type Item } from './items';
 import { BAG_SIZE, MAX_DRAUGHTS, MAX_LEVEL, Player, xpToNext } from './player';
 import { makeTextures } from './textures';
+import { log } from '../logger';
 
 export const WORLD_W = 2600;
 export const WORLD_H = 1800;
 export const BANK_Y = 290;
 const PLAYER_SPAWN = { x: 1300, y: 1450 };
 const PACKS_ALIVE = 7;
+/** How far the camera is zoomed in. Art is loaded at 2x, so it stays sharp up to about 2. */
+export const CAMERA_ZOOM = 1.35;
 
 const COLUMNS = [
   [420, 520], [900, 640], [1700, 560], [2200, 700], [300, 1100], [760, 1300], [1250, 980],
@@ -108,6 +111,13 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('#1b1410');
 
     this.add.tileSprite(0, 0, WORLD_W, WORLD_H, 'flags').setOrigin(0).setDepth(DEPTH.floor);
+    // A second, larger pattern of light and dark patches breaks up the repetition of the stones.
+    this.add.tileSprite(0, 0, WORLD_W, WORLD_H, 'stains').setOrigin(0).setDepth(DEPTH.floor).setTileScale(3.1);
+    for (let i = 0; i < 26; i++) {
+      const x = Math.random() * WORLD_W, y = BANK_Y + 60 + Math.random() * (WORLD_H - BANK_Y - 60);
+      this.add.image(x, y, 'shadow').setDepth(DEPTH.floor).setDisplaySize(120 + Math.random() * 260, 90 + Math.random() * 180)
+        .setRotation(Math.random() * Math.PI).setAlpha(0.25 + Math.random() * 0.25);
+    }
     this.drawRiver();
     for (const [x, y] of COLUMNS) {
       this.add.image(x + 6, y + 8, 'shadow').setDisplaySize(76, 76).setDepth(DEPTH.props - 1);
@@ -116,10 +126,11 @@ export class GameScene extends Phaser.Scene {
 
     this.player = new Player(this, PLAYER_SPAWN.x, PLAYER_SPAWN.y);
     this.cameras.main.startFollow(this.player.container, true, 0.12, 0.12);
+    this.cameras.main.setZoom(CAMERA_ZOOM);
     this.fx = this.add.graphics().setDepth(DEPTH.fx);
 
     this.vignette = this.add.image(0, 0, 'vignette').setOrigin(0).setScrollFactor(0).setDepth(DEPTH.overlay);
-    this.grain = this.add.tileSprite(0, 0, 10, 10, 'grain').setOrigin(0).setScrollFactor(0).setDepth(DEPTH.overlay + 1).setAlpha(0.5);
+    this.grain = this.add.tileSprite(0, 0, 10, 10, 'grain').setOrigin(0).setScrollFactor(0).setDepth(DEPTH.overlay + 1).setAlpha(0.45);
     this.resize();
     this.scale.on('resize', () => this.resize());
 
@@ -128,10 +139,13 @@ export class GameScene extends Phaser.Scene {
     this.hud.bind(this);
   }
 
+  /** Screen overlays are scaled by the camera zoom too, so place them to exactly cover the screen. */
   private resize() {
     const { width, height } = this.scale;
-    this.vignette.setDisplaySize(width, height);
-    this.grain.setSize(width, height);
+    const z = this.cameras.main.zoom;
+    const x = (width / 2) * (1 - 1 / z), y = (height / 2) * (1 - 1 / z);
+    this.vignette.setPosition(x, y).setDisplaySize(width / z, height / z);
+    this.grain.setPosition(x, y).setSize(width / z, height / z).setTileScale(1 / z);
   }
 
   private drawRiver() {
@@ -186,16 +200,20 @@ export class GameScene extends Phaser.Scene {
         this.castAtPointer('sweep');
         return;
       }
-      this.leftHeld = true;
       const lootHit = this.loot.find((l) => l.kind === 'item' && Phaser.Math.Distance.Between(l.x, l.y - 18, w.x, w.y) < 40);
-      if (lootHit) { this.moveTarget = { x: lootHit.x, y: lootHit.y }; this.attackTarget = null; this.leftHeld = false; return; }
+      if (lootHit) { this.moveTarget = { x: lootHit.x, y: lootHit.y }; this.attackTarget = null; return; }
+      this.leftHeld = true;
       this.attackTarget = this.enemyAt(w.x, w.y);
-      if (!this.attackTarget) this.moveTarget = w;
+      this.moveTarget = null;
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       if (!p.rightButtonDown()) this.rightHeld = false;
       if (!p.leftButtonDown()) this.leftHeld = false;
     });
+    // A button released outside the window never sends pointerup, which left the hero walking or attacking forever.
+    this.input.on('pointerupoutside', () => { this.leftHeld = false; this.rightHeld = false; });
+    this.input.on('gameout', () => { if (!this.input.activePointer.isDown) { this.leftHeld = false; this.rightHeld = false; } });
+    window.addEventListener('blur', () => { this.leftHeld = false; this.rightHeld = false; });
   }
 
   private worldPointer() {
@@ -225,9 +243,30 @@ export class GameScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- update
 
-  update(_time: number, deltaMs: number) {
+  private statTimer = 0;
+  private loggedErrors = new Set<string>();
+
+  update(time: number, deltaMs: number) {
+    try {
+      this.tick(time, deltaMs);
+    } catch (err) {
+      // Log each distinct error once, keep the game running, and show it on screen.
+      const e = err as Error;
+      const key = e?.message ?? String(err);
+      if (!this.loggedErrors.has(key)) {
+        this.loggedErrors.add(key);
+        log('ERROR', `in update: ${e?.stack ?? key}`);
+        window.dispatchEvent(new CustomEvent('styx-error', { detail: `${key}\n${e?.stack ?? ''}` }));
+      }
+    }
+  }
+
+  private tick(_time: number, deltaMs: number) {
+    if (deltaMs > 250) log('SLOW', `frame took ${Math.round(deltaMs)}ms`);
     if (!this.started) return;
     const dt = Math.min(deltaMs / 1000, 0.05);
+    this.statTimer -= dt;
+    if (this.statTimer <= 0) { this.statTimer = 5; this.logState(); }
     const p = this.player;
     if (!p.dead) {
       this.updateTimers(dt);
@@ -241,6 +280,20 @@ export class GameScene extends Phaser.Scene {
     this.updateRespawns(dt);
     this.drawFx();
     this.hud.update();
+  }
+
+  private logState() {
+    const p = this.player;
+    const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+    log('STATE', [
+      `fps ${Math.round(this.game.loop.actualFps)}`,
+      `lvl ${p.level}`, `hp ${Math.round(p.health)}/${p.stats.maxHealth}`, `valor ${Math.round(p.valor)}`,
+      `pos ${Math.round(p.x)},${Math.round(p.y)}`, `dead ${p.dead}`,
+      `enemies ${this.enemies.filter((e) => e.alive).length}/${this.enemies.length}`, `packs ${this.packCounts.size}+${this.respawnTimers.length}`,
+      `loot ${this.loot.length}`, `proj ${this.projectiles.length}`, `pools ${this.pools.length}`,
+      `objects ${this.children.list.length}`, `tweens ${this.tweens.getTweens().length}`,
+      mem ? `heap ${Math.round(mem.usedJSHeapSize / 1e6)}MB` : '',
+    ].join(' · '));
   }
 
   private updateTimers(dt: number) {
@@ -289,22 +342,23 @@ export class GameScene extends Phaser.Scene {
     if (this.keys.W.isDown) vy -= 1;
     if (this.keys.S.isDown) vy += 1;
 
-    if (vx || vy) {
-      this.moveTarget = null;
-      this.attackTarget = null;
-    } else if (this.leftHeld) {
-      const w = this.worldPointer();
-      if (this.keys.SHIFT.isDown) {
-        this.castSkill('thrust', Math.atan2(w.y - p.y, w.x - p.x));
-      } else if (this.attackTarget?.alive) {
-        // keep attacking the clicked enemy
-      } else {
-        this.attackTarget = null;
-        this.moveTarget = { x: w.x, y: w.y };
-      }
-    }
+    const keyboardMove = !!(vx || vy);
+    if (keyboardMove) this.moveTarget = null;
 
-    if (this.attackTarget) {
+    if (this.leftHeld) {
+      // Holding the left button: walk toward the cursor and Thrust at whatever is in reach.
+      const w = this.worldPointer();
+      const target = this.autoTarget(w.x, w.y);
+      if (target) this.castSkill('thrust', Math.atan2(target.y - p.y, target.x - p.x));
+      else if (this.keys.SHIFT.isDown) this.castSkill('thrust', Math.atan2(w.y - p.y, w.x - p.x));
+      if (!keyboardMove && !this.keys.SHIFT.isDown) {
+        const hovered = this.enemyAt(w.x, w.y);
+        const inReach = hovered && Phaser.Math.Distance.Between(p.x, p.y, hovered.x, hovered.y) - hovered.def.radius <= SKILL_BY_ID.thrust.range - 12;
+        const d = Phaser.Math.Distance.Between(p.x, p.y, w.x, w.y);
+        if (!inReach && d > 14) { vx = (w.x - p.x) / d; vy = (w.y - p.y) / d; }
+      }
+    } else if (this.attackTarget && !keyboardMove) {
+      // A single click on an enemy: walk up to it and strike once.
       const e = this.attackTarget;
       if (!e.alive) {
         this.attackTarget = null;
@@ -312,12 +366,9 @@ export class GameScene extends Phaser.Scene {
         const dist = Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) - e.def.radius;
         const ang = Math.atan2(e.y - p.y, e.x - p.x);
         if (dist > SKILL_BY_ID.thrust.range - 14) { vx = Math.cos(ang); vy = Math.sin(ang); }
-        else {
-          this.castSkill('thrust', ang);
-          if (!this.leftHeld && p.cooldowns.thrust > 0) this.attackTarget = null;
-        }
+        else { this.castSkill('thrust', ang); if (p.cooldowns.thrust > 0) this.attackTarget = null; }
       }
-    } else if (this.moveTarget && !(vx || vy)) {
+    } else if (this.moveTarget && !keyboardMove) {
       const dx = this.moveTarget.x - p.x, dy = this.moveTarget.y - p.y;
       const d = Math.hypot(dx, dy);
       if (d < 6) this.moveTarget = null;
@@ -328,10 +379,28 @@ export class GameScene extends Phaser.Scene {
       const len = Math.hypot(vx, vy);
       vx /= len; vy /= len;
       let speed = st.moveSpeed;
-      if (p.cooldowns.thrust > 0.25 || p.cooldowns.sweep > 0.4) speed *= 0.55;
+      if (p.cooldowns.thrust > 0.3 || p.cooldowns.sweep > 0.45) speed *= 0.75;
       this.moveCircle(p.container, p.radius, vx * speed * dt, vy * speed * dt);
       if (p.lockFacing <= 0) p.setFacing(Math.atan2(vy, vx));
     }
+  }
+
+  /** The enemy Thrust should hit: the one under the cursor if it's in reach, otherwise the nearest in reach, favouring the cursor's direction. */
+  private autoTarget(cx: number, cy: number): Enemy | null {
+    const p = this.player;
+    const reach = SKILL_BY_ID.thrust.range;
+    const aim = Math.atan2(cy - p.y, cx - p.x);
+    let best: Enemy | null = null, bestScore = Infinity;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const d = Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) - e.def.radius;
+      if (d > reach - 6) continue;
+      const hovered = Phaser.Math.Distance.Between(e.x, e.y, cx, cy) < e.def.radius + 16;
+      const diff = Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(e.y - p.y, e.x - p.x) - aim));
+      const score = (hovered ? -1000 : 0) + d + diff * 45;
+      if (score < bestScore) { bestScore = score; best = e; }
+    }
+    return best;
   }
 
   /** Moves a circle, keeping it on land, inside the world and out of columns. */
@@ -355,10 +424,11 @@ export class GameScene extends Phaser.Scene {
     if (def.cost > p.valor) { this.hud.flashSkill(id); return; }
     const st = p.stats;
     p.valor -= def.cost;
+    if (id !== 'thrust') log('SKILL', def.name);
     const speedScaled = id === 'thrust' || id === 'sweep' || id === 'javelin';
     p.cooldowns[id] = speedScaled ? def.cooldown / (1 + st.attackSpeed) : def.cooldown * (1 - st.cdr);
     p.setFacing(angle);
-    p.lockFacing = 0.3;
+    p.lockFacing = id === 'thrust' ? 0.2 : 0.3;
     const dmg = st.weaponDamage;
 
     switch (id) {
@@ -435,6 +505,7 @@ export class GameScene extends Phaser.Scene {
     let angle = vx || vy ? Math.atan2(vy, vx) : this.aimAngle();
     const speed = 175 / 0.22;
     p.dash = { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, t: 0.22, kind: 'dodge', hit: new Set(), trailTimer: 0 };
+    log('SKILL', 'Dodge');
     p.invuln = 0.3;
     p.cooldowns.dodge = 1.3 * (1 - p.stats.cdr);
     p.setFacing(angle);
@@ -503,6 +574,7 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------- damage
 
   private damageEnemy(e: Enemy, amount: number, fromAngle: number, opts: { knock?: { x: number; y: number }; stun?: number } = {}) {
+    if (!e.alive) return;
     const p = this.player;
     let dmg = amount * (p.warcry > 0 ? 1.3 : 1) * (0.9 + Math.random() * 0.2);
     // Bone Hoplites block hits that land on their shield, unless stunned.
@@ -520,7 +592,7 @@ export class GameScene extends Phaser.Scene {
     p.combatTimer = 0;
     this.floatText(e.x + (Math.random() - 0.5) * 20, e.y - 24, `${dmg}`, crit ? '#f0d189' : '#ece3d2', crit ? 26 : 18);
     e.sprite.setTintFill(0xfff4dc);
-    this.time.delayedCall(70, () => e.sprite.active && e.sprite.clearTint());
+    this.time.delayedCall(70, () => { if (e.alive && e.sprite.active) e.sprite.clearTint(); });
     if (opts.knock) e.knock = { vx: opts.knock.x, vy: opts.knock.y, t: 0.18 };
     if (opts.stun) {
       e.stun = opts.stun;
@@ -555,12 +627,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   private killEnemy(e: Enemy) {
+    if (!e.alive) return;
     e.alive = false;
+    log('KILL', `${e.def.name} (pack ${e.pack})`);
     e.glow?.destroy();
     this.tweens.add({ targets: e.sprite, alpha: 0, scale: e.baseScale * 0.6, duration: 260, onComplete: () => e.sprite.destroy() });
-    const left = (this.packCounts.get(e.pack) ?? 1) - 1;
-    this.packCounts.set(e.pack, left);
-    if (left <= 0) { this.packCounts.delete(e.pack); this.respawnTimers.push(8); }
+    const count = this.packCounts.get(e.pack);
+    if (count !== undefined) {
+      if (count <= 1) { this.packCounts.delete(e.pack); this.respawnTimers.push(8); }
+      else this.packCounts.set(e.pack, count - 1);
+    }
     this.gainXp(Math.round(e.def.xp * (1 + (this.player.level - 1) * 0.25)));
 
     const lvl = this.player.level;
@@ -584,6 +660,7 @@ export class GameScene extends Phaser.Scene {
       const ring = this.add.circle(p.x, p.y, 10).setStrokeStyle(3, GOLD, 1).setDepth(DEPTH.fx);
       this.tweens.add({ targets: ring, radius: 120, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
       this.hud.toast(`You reached level ${p.level}`);
+      log('LEVEL', `${p.level}`);
     }
     if (p.level >= MAX_LEVEL) p.xp = 0;
   }
@@ -594,12 +671,14 @@ export class GameScene extends Phaser.Scene {
     p.health = 0;
     this.leftHeld = this.rightHeld = false;
     this.tweens.add({ targets: p.container, alpha: 0.35, duration: 400 });
+    log('DEATH', `at ${Math.round(p.x)},${Math.round(p.y)}`);
     const lost = Math.floor(p.obols * 0.1);
     p.obols -= lost;
     this.hud.showDeath(lost);
   }
 
   respawn() {
+    log('RESPAWN');
     const p = this.player;
     p.dead = false;
     p.health = p.stats.maxHealth;
@@ -625,6 +704,7 @@ export class GameScene extends Phaser.Scene {
       if (farFromPlayer && farFromPacks) break;
     }
     const id = this.nextPackId++;
+    log('SPAWN', `pack ${id}: ${comp.join(', ')} at ${Math.round(cx)},${Math.round(cy)}`);
     this.packCounts.set(id, comp.length);
     comp.forEach((eid, i) => {
       const a = (i / comp.length) * Math.PI * 2;
@@ -749,7 +829,7 @@ export class GameScene extends Phaser.Scene {
       }
       this.syncEnemy(a);
     }
-    if (this.enemies.length > 80) this.enemies = this.enemies.filter((e) => e.alive);
+    if (this.enemies.length > alive.length + 20) this.enemies = alive;
   }
 
   private torchPoint(e: Enemy) {
@@ -826,7 +906,7 @@ export class GameScene extends Phaser.Scene {
       sprite = this.add.image(x, y, 'gem').setTint(color).setDepth(DEPTH.loot);
       const label = this.add.text(x, y - 18, item.name, {
         fontFamily: '"Cormorant Garamond", Georgia, serif', fontStyle: '600', fontSize: '17px', color: RARITY[item.rarity].color,
-        backgroundColor: 'rgba(20,14,10,0.82)', padding: { x: 6, y: 2 },
+        backgroundColor: 'rgba(20,14,10,0.82)', padding: { x: 6, y: 2 }, resolution: 2,
       }).setOrigin(0.5, 1).setDepth(DEPTH.text - 1);
       extra.push(glow, label);
       if (item.rarity === 'unique' || item.rarity === 'heroic') {
@@ -865,10 +945,12 @@ export class GameScene extends Phaser.Scene {
           continue;
         }
         p.bag[slot] = l.item;
+        log('LOOT', `${l.item.rarity} ${l.item.name}`);
         this.hud.toast(`Picked up ${l.item.name}`, RARITY[l.item.rarity].color);
         this.hud.refreshInventory();
       }
       l.amount = -1;
+      this.tweens.killTweensOf([l.sprite, ...l.extra]);
       l.sprite.destroy();
       l.extra.forEach((o) => o.destroy());
     }
@@ -886,6 +968,7 @@ export class GameScene extends Phaser.Scene {
     const prev = p.equipped[slot] ?? null;
     p.equipped[slot] = item;
     p.bag[index] = prev;
+    log('EQUIP', `${item.name} -> ${slot}`);
     this.afterGearChange();
   }
 
@@ -966,7 +1049,7 @@ export class GameScene extends Phaser.Scene {
   floatText(x: number, y: number, text: string, color: string, size: number) {
     const t = this.add.text(x, y, text, {
       fontFamily: '"Cormorant Garamond", Georgia, serif', fontStyle: '700', fontSize: `${size}px`, color,
-      stroke: '#120c08', strokeThickness: 4,
+      stroke: '#120c08', strokeThickness: 4, resolution: 2,
     }).setOrigin(0.5).setDepth(DEPTH.text);
     this.tweens.add({ targets: t, y: y - 36, alpha: 0, duration: 900, ease: 'Quad.out', onComplete: () => t.destroy() });
   }
