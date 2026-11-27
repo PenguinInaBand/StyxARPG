@@ -1,3 +1,4 @@
+import type { ClassId } from '../data/classes';
 import {
   BASES, RARITY, STATS, UNIQUES, blessedName, heroicName,
   type ItemType, type Rarity, type Slot, type StatKey, type UniquePower,
@@ -41,10 +42,11 @@ function rollRarity(bonus = 0): Rarity {
   return 'common';
 }
 
-export function generateItem(level: number, rarityBonus = 0): Item {
+/** A random item for a class: weapons and uniques of other classes never drop. */
+export function generateItem(level: number, rarityBonus = 0, cls: ClassId = 'hoplite'): Item {
   const rarity = rollRarity(rarityBonus);
   if (rarity === 'unique') {
-    const u = pick(UNIQUES);
+    const u = pick(UNIQUES.filter((x) => !x.cls || x.cls === cls));
     const base = BASES.find((b) => b.type === u.type)!;
     return {
       uid: nextUid++, name: u.name, type: u.type, rarity, level, slots: base.slots,
@@ -55,10 +57,10 @@ export function generateItem(level: number, rarityBonus = 0): Item {
       unique: u.id, power: u.power, flavor: u.flavor,
     };
   }
-  const base = pick(BASES);
+  const base = pick(BASES.filter((b) => !b.cls || b.cls === cls));
   const [lo, hi] = RARITY[rarity].affixes;
   const count = lo + Math.floor(rand() * (hi - lo + 1));
-  const pool = (Object.keys(STATS) as StatKey[]).filter((k) => !(base.type !== 'spear' && k === 'damage' && rand() < 0.5));
+  const pool = (Object.keys(STATS) as StatKey[]).filter((k) => !(base.type !== 'spear' && base.type !== 'staff' && k === 'damage' && rand() < 0.5));
   const affixes: { key: StatKey; value: number }[] = [];
   while (affixes.length < count && pool.length) {
     const key = pool.splice(Math.floor(rand() * pool.length), 1)[0];
@@ -88,8 +90,8 @@ export function salvageValue(item: Item): number {
   return Math.round(m * (1 + item.level * 0.2));
 }
 
-/** A plain starting kit so the hero has a spear and shield from the first second. */
-export function starterItem(type: 'spear' | 'shield'): Item {
+/** A plain starting kit so the hero has a weapon and off hand from the first second. */
+export function starterItem(type: 'spear' | 'shield' | 'staff' | 'censer'): Item {
   const base = BASES.find((b) => b.type === type)!;
   return { uid: nextUid++, name: base.name, type, rarity: 'common', level: 1, slots: base.slots, implicit: { ...base.implicit }, affixes: [] };
 }

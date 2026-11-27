@@ -4,6 +4,8 @@ import { ENEMIES, PACKS, type EnemyDef, type EnemyId } from '../data/enemies';
 import { RARITY, type Slot } from '../data/items';
 import { SKILL_BY_ID, SPEED_SCALED, rankScale, type BarSlot, type SkillId } from '../data/skills';
 import { resetCost, type NodeId } from '../data/tree';
+import { currentClass, type ClassId } from '../data/classes';
+import { castOracle, drawOracle, oracleDamageMult, oracleOnKill, updateOracle, type Zone, type Tether } from './oracle';
 import type { Hud } from '../ui/hud';
 import { buyPrice, generateItem, reserveUids, salvageValue, sortItems, type Item, type SortMode } from './items';
 import { clearSave, loadSave, writeSave } from './save';
@@ -27,11 +29,11 @@ const COLUMNS = [
 ] as const;
 const COLUMN_R = 24;
 
-const DEPTH = { floor: 0, pools: 2, props: 6, loot: 8, enemies: 10, player: 11, projectiles: 12, fx: 14, text: 20, overlay: 100 };
+export const DEPTH = { floor: 0, pools: 2, props: 6, loot: 8, enemies: 10, player: 11, projectiles: 12, fx: 14, text: 20, overlay: 100 };
 const VERDIGRIS = 0x7cc4ae;
-const GOLD = 0xf0d189;
+export const GOLD = 0xf0d189;
 
-interface Enemy {
+export interface Enemy {
   def: EnemyDef;
   sprite: Phaser.GameObjects.Image;
   glow?: Phaser.GameObjects.Image;
@@ -50,9 +52,32 @@ interface Enemy {
   baseScale: number;
   bleed: { dmg: number; ticks: number; timer: number } | null;
   wallTick: number;
+  // Oracle effects on enemies.
+  burn: { dmg: number; ticks: number; timer: number } | null;
+  mark: number;
+  tether: Tether | null;
+  /** Whether Foretold's guaranteed first critical has been used on this enemy. */
+  foretoldHit: boolean;
+  /** Slow Time zones this enemy has already been frozen by (Stopped Hour). */
+  frozenBy: Set<Zone> | null;
 }
 
-interface Projectile {
+export interface DamageOpts {
+  knock?: { x: number; y: number };
+  stun?: number;
+  /** Damage over time: never critical, never heals. */
+  dot?: boolean;
+  critBonus?: number;
+  forceCrit?: boolean;
+  /** Already shared through Thread of Fate, so it isn't shared again. */
+  shared?: boolean;
+  lightning?: boolean;
+  burn?: boolean;
+  /** Extra damage multiplier from the skill itself, such as Zenith. */
+  bonus?: number;
+}
+
+export interface Projectile {
   sprite: Phaser.GameObjects.Image;
   vx: number;
   vy: number;
@@ -68,6 +93,11 @@ interface Projectile {
   valorOnHit?: number;
   /** A thrown spear (Returning Spear) that turns around halfway and flies back to the hero. */
   returning?: { half: number; back: boolean };
+  /** Extra effects when it hits an enemy. */
+  onHit?: (e: Enemy) => void;
+  lightning?: boolean;
+  /** Seconds between patches of burning ground it leaves (Trail of Fire). */
+  trail?: { every: number; t: number; dmg: number };
 }
 
 interface Wall { x: number; y: number; life: number; tick: number; spots: { x: number; y: number }[] }
@@ -92,6 +122,9 @@ export class GameScene extends Phaser.Scene {
   loot: Loot[] = [];
   pools: Pool[] = [];
   walls: Wall[] = [];
+  zones: Zone[] = [];
+  tethers: Tether[] = [];
+  readonly cls: ClassId = currentClass();
   fx!: Phaser.GameObjects.Graphics;
   hud!: Hud;
   started = false;
@@ -148,7 +181,7 @@ export class GameScene extends Phaser.Scene {
       this.add.image(x, y, 'column').setScale(1 / ART_RES).setDepth(DEPTH.props);
     }
 
-    this.player = new Player(this, PLAYER_SPAWN.x, PLAYER_SPAWN.y);
+    this.player = new Player(this, PLAYER_SPAWN.x, PLAYER_SPAWN.y, this.cls);
     this.loadProgress();
     this.time.addEvent({ delay: 10000, loop: true, callback: () => this.saveProgress() });
     window.addEventListener('pagehide', () => this.saveProgress());
@@ -244,7 +277,7 @@ export class GameScene extends Phaser.Scene {
     window.addEventListener('blur', () => { this.leftHeld = false; this.rightHeld = false; });
   }
 
-  private worldPointer() {
+  worldPointer() {
     const p = this.input.activePointer;
     return this.cameras.main.getWorldPoint(p.x, p.y);
   }
@@ -279,11 +312,41 @@ export class GameScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- skill numbers
 
-  private sr(id: NodeId) { return this.player.rank(id); }
-  private up(id: SkillId, choice: 0 | 1) { return this.player.upgrade(id) === choice; }
+  /** Insight per second for the Oracle. */
+  insightRegen() {
+    const p = this.player;
+    const corona = p.corona > 0 && p.hasUnique('mantleHelios') ? 1.5 : 1;
+    return p.info.regen * (1 + 0.1 * this.sr('longDay')) * (this.sr('midday') ? 0.75 : 1) * corona;
+  }
+
+  /** How fast cooldowns recover: doubled inside your own Slow Time with Borrowed Time. */
+  private cooldownRate() {
+    const p = this.player;
+    return this.up('slowtime', 1) && this.inSlowZone(p.x, p.y) ? 2 : 1;
+  }
+
+  inSlowZone(x: number, y: number) {
+    return this.zones.some((z) => z.kind === 'slow' && Phaser.Math.Distance.Between(z.x, z.y, x, y) < z.r);
+  }
+
+  /** Slow Time and Tangled make enemies move and attack slower. */
+  private enemyTimeScale(e: Enemy) {
+    let s = 1;
+    if (this.inSlowZone(e.x, e.y)) s *= 0.4;
+    if (e.tether && this.up('thread', 0)) s *= 0.6;
+    return s;
+  }
+
+  sr(id: NodeId) { return this.player.rank(id); }
+  up(id: SkillId, choice: 0 | 1) { return this.player.upgrade(id) === choice; }
   /** Area bonus from Wide Swings. */
-  private area() { return 1 + 0.08 * this.sr('wideSwings'); }
+  area() { return 1 + 0.08 * this.sr('wideSwings'); }
+  /** The left-click skill: Thrust for the Hoplite, Sunbolt for the Oracle. */
+  get primary(): SkillId { return this.player.info.primary; }
+
+  /** How close an enemy must be for the left-click skill to reach it. */
   thrustReach() {
+    if (this.cls === 'oracle') return SKILL_BY_ID.sunbolt.range - 60;
     if (this.sr('returningSpear')) return 300;
     return SKILL_BY_ID.thrust.range * (1 + 0.06 * this.sr('longShaft')) * (this.up('thrust', 0) ? 1.3 : 1);
   }
@@ -333,6 +396,7 @@ export class GameScene extends Phaser.Scene {
     this.updateProjectiles(dt);
     this.updatePools(dt);
     this.updateWalls(dt);
+    updateOracle(this, dt);
     this.updateLoot();
     this.updateRespawns(dt);
     this.drawFx();
@@ -355,7 +419,8 @@ export class GameScene extends Phaser.Scene {
 
   private updateTimers(dt: number) {
     const p = this.player;
-    for (const k of Object.keys(p.cooldowns) as (keyof typeof p.cooldowns)[]) p.cooldowns[k] = Math.max(0, p.cooldowns[k] - dt);
+    const cdDt = dt * this.cooldownRate();
+    for (const k of Object.keys(p.cooldowns) as (keyof typeof p.cooldowns)[]) p.cooldowns[k] = Math.max(0, p.cooldowns[k] - cdDt);
     p.invuln = Math.max(0, p.invuln - dt);
     p.warcry = Math.max(0, p.warcry - dt);
     p.lockFacing = Math.max(0, p.lockFacing - dt);
@@ -365,7 +430,11 @@ export class GameScene extends Phaser.Scene {
     if (p.lustWindow <= 0) { p.lustWindow = 1; p.lustHealed = 0; }
     if (p.whirl > 0) this.updateWhirl(dt);
     p.combatTimer += dt;
-    if (p.combatTimer > 4) p.valor = Math.max(0, p.valor - 4 * dt);
+    if (this.cls === 'hoplite') {
+      if (p.combatTimer > 4) p.valor = Math.max(0, p.valor - 4 * dt);
+    } else {
+      this.gainValor(this.insightRegen() * dt);
+    }
     p.health = Math.min(p.stats.maxHealth, p.health + p.stats.maxHealth * 0.006 * dt);
   }
 
@@ -428,8 +497,8 @@ export class GameScene extends Phaser.Scene {
       // Holding the left button: walk toward the cursor and Thrust at whatever is in reach.
       const w = this.worldPointer();
       const target = this.autoTarget(w.x, w.y);
-      if (target) this.castSkill('thrust', Math.atan2(target.y - p.y, target.x - p.x));
-      else if (this.keys.SHIFT.isDown) this.castSkill('thrust', Math.atan2(w.y - p.y, w.x - p.x));
+      if (target) this.castSkill(this.primary, Math.atan2(target.y - p.y, target.x - p.x));
+      else if (this.keys.SHIFT.isDown) this.castSkill(this.primary, Math.atan2(w.y - p.y, w.x - p.x));
       if (!keyboardMove && !this.keys.SHIFT.isDown) {
         const hovered = this.enemyAt(w.x, w.y);
         const inReach = hovered && Phaser.Math.Distance.Between(p.x, p.y, hovered.x, hovered.y) - hovered.def.radius <= this.thrustReach() - 12;
@@ -445,7 +514,7 @@ export class GameScene extends Phaser.Scene {
         const dist = Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) - e.def.radius;
         const ang = Math.atan2(e.y - p.y, e.x - p.x);
         if (dist > this.thrustReach() - 14) { vx = Math.cos(ang); vy = Math.sin(ang); }
-        else { this.castSkill('thrust', ang); if (p.cooldowns.thrust > 0) this.attackTarget = null; }
+        else { this.castSkill(this.primary, ang); if (p.cooldowns[this.primary] > 0) this.attackTarget = null; }
       }
     } else if (this.moveTarget && !keyboardMove) {
       const dx = this.moveTarget.x - p.x, dy = this.moveTarget.y - p.y;
@@ -508,7 +577,7 @@ export class GameScene extends Phaser.Scene {
   castSkill(id: SkillId, angle: number) {
     const p = this.player;
     if (p.dead || p.dash || p.whirl > 0) return;
-    if (!p.knows(id)) return;
+    if (!p.knows(id) || SKILL_BY_ID[id].cls !== this.cls) return;
     const def = SKILL_BY_ID[id];
     if (p.cooldowns[id] > 0) return;
     if (def.cost > p.valor) { this.hud.flashSkill(id); return; }
@@ -520,6 +589,15 @@ export class GameScene extends Phaser.Scene {
     p.lockFacing = id === 'thrust' ? 0.2 : 0.3;
     const rank = this.sr(id);
     const dmg = st.weaponDamage * def.mult * rankScale(rank);
+    if (this.sr('midday')) {
+      // Midday: casting keeps every burn alight.
+      for (const e of this.enemies) if (e.alive && e.burn) e.burn.ticks = Math.max(e.burn.ticks, 6);
+    }
+    if (def.cls === 'oracle') {
+      castOracle(this, id, angle, dmg, rank);
+      p.combatTimer = 0;
+      return;
+    }
 
     switch (id) {
       case 'thrust': {
@@ -742,7 +820,7 @@ export class GameScene extends Phaser.Scene {
     this.walls = this.walls.filter((w) => w.life > 0);
   }
 
-  private heal(n: number) {
+  heal(n: number) {
     const p = this.player;
     if (n <= 0 || p.dead) return;
     const before = p.health;
@@ -781,7 +859,7 @@ export class GameScene extends Phaser.Scene {
     this.floatText(p.x, p.y - 50, `+${heal}`, '#e07a55', 22);
   }
 
-  private gainValor(n: number) {
+  gainValor(n: number) {
     this.player.valor = Math.min(100, this.player.valor + n);
   }
 
@@ -792,7 +870,7 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: s, y: -24, duration: 60, yoyo: true, ease: 'Quad.out' });
   }
 
-  private arcFlash(x: number, y: number, angle: number, range: number, arcDeg: number, color: number) {
+  arcFlash(x: number, y: number, angle: number, range: number, arcDeg: number, color: number) {
     const g = this.add.graphics().setDepth(DEPTH.fx);
     const half = Phaser.Math.DegToRad(arcDeg / 2);
     g.fillStyle(color, 0.22);
@@ -802,7 +880,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Hits every living enemy inside a cone. Returns how many were hit. */
-  private hitArc(x: number, y: number, angle: number, range: number, arcDeg: number, damage: number,
+  hitArc(x: number, y: number, angle: number, range: number, arcDeg: number, damage: number,
     opts: { stun?: number; knockback?: number; onHit?: (e: Enemy) => void } = {}) {
     let n = 0;
     const half = Phaser.Math.DegToRad(arcDeg / 2);
@@ -822,22 +900,27 @@ export class GameScene extends Phaser.Scene {
     return n;
   }
 
-  private fireProjectile(tex: string, x: number, y: number, angle: number, speed: number, life: number, radius: number,
+  fireProjectile(tex: string, x: number, y: number, angle: number, speed: number, life: number, radius: number,
     owner: 'player' | 'enemy', damage: number, pierce: boolean, scale: number,
-    extra: Pick<Projectile, 'source' | 'valorOnHit' | 'returning'> = {}) {
+    extra: Pick<Projectile, 'source' | 'valorOnHit' | 'returning' | 'onHit' | 'lightning' | 'trail'> = {}) {
     const sprite = this.add.image(x + Math.cos(angle) * 20, y + Math.sin(angle) * 20, tex)
       .setDepth(DEPTH.projectiles).setRotation(angle + Math.PI / 2).setScale(scale);
-    if (tex === 'soulfire') sprite.setBlendMode(Phaser.BlendModes.ADD);
+    if (tex === 'soulfire' || tex === 'sunbolt' || tex === 'spark' || tex === 'chariot') sprite.setBlendMode(Phaser.BlendModes.ADD);
     this.projectiles.push({ sprite, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life, radius, owner, damage, hit: new Set(), pierce, ...extra });
   }
 
   // ---------------------------------------------------------------- damage
 
-  private damageEnemy(e: Enemy, amount: number, fromAngle: number,
-    opts: { knock?: { x: number; y: number }; stun?: number; dot?: boolean; critBonus?: number; forceCrit?: boolean } = {}) {
+  damageEnemy(e: Enemy, amount: number, fromAngle: number,
+    opts: DamageOpts = {}) {
     if (!e.alive) return;
     const p = this.player;
     let dmg = amount * (0.9 + Math.random() * 0.2);
+    if (this.cls === 'oracle') {
+      const o = oracleDamageMult(this, e, opts);
+      dmg *= o.mult;
+      if (o.crit) opts = { ...opts, forceCrit: true };
+    }
     if (p.warcry > 0) dmg *= 1.3 + 0.05 * (this.sr('warcry') - 1);
     if (this.sr('bloodied') && p.health < p.stats.maxHealth / 2) dmg *= 1.4;
     if (e.stun > 0 && this.up('bash', 0)) dmg *= 1.2;
@@ -860,6 +943,11 @@ export class GameScene extends Phaser.Scene {
     if (crit) dmg *= 1 + p.stats.critDmg;
     dmg = Math.max(1, Math.round(dmg));
     e.hp -= dmg;
+    // Thread of Fate: share the hit with every other bound enemy.
+    if (e.tether && !opts.shared) {
+      const share = dmg * e.tether.share;
+      for (const o of e.tether.members) if (o !== e && o.alive) this.damageEnemy(o, share, fromAngle, { dot: true, shared: true });
+    }
     p.combatTimer = 0;
     this.floatText(e.x + (Math.random() - 0.5) * 20, e.y - 24, `${dmg}`, crit ? '#f0d189' : opts.dot ? '#d9826a' : '#ece3d2', crit ? 26 : opts.dot ? 14 : 18);
     e.sprite.setTintFill(0xfff4dc);
@@ -875,7 +963,7 @@ export class GameScene extends Phaser.Scene {
     if (e.hp <= 0) this.killEnemy(e);
   }
 
-  private damagePlayer(amount: number, source?: Enemy) {
+  damagePlayer(amount: number, source?: Enemy) {
     const p = this.player;
     if (p.dead || p.invuln > 0) return;
     p.combatTimer = 0;
@@ -893,6 +981,13 @@ export class GameScene extends Phaser.Scene {
     let taken = amount * (100 / (100 + p.stats.armor));
     if (p.aspis > 0 && this.up('aspis', 1)) taken *= 0.7;
     if (!p.moving) taken *= 1 - 0.08 * this.sr('standFirm');
+    taken *= 1 - 0.06 * this.sr('seersCalm');
+    if (p.aegisHp > 0) {
+      const soak = Math.min(p.aegisHp, taken);
+      p.aegisHp -= soak;
+      taken -= soak;
+      if (taken <= 0.5) { this.floatText(p.x, p.y - 44, 'Absorbed', '#bfe3ff', 16); return; }
+    }
     const dmg = Math.max(1, Math.round(taken));
     p.health -= dmg;
     this.floatText(p.x + (Math.random() - 0.5) * 16, p.y - 40, `${dmg}`, '#e0573a', 18);
@@ -919,7 +1014,7 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private killEnemy(e: Enemy) {
+  killEnemy(e: Enemy) {
     if (!e.alive) return;
     e.alive = false;
     log('KILL', `${e.def.name} (pack ${e.pack})`);
@@ -931,6 +1026,7 @@ export class GameScene extends Phaser.Scene {
       else this.packCounts.set(e.pack, count - 1);
     }
     this.gainXp(Math.round(e.def.xp * (1 + (this.player.level - 1) * 0.25)));
+    oracleOnKill(this, e);
     if (this.sr('feast')) this.heal(this.player.stats.maxHealth * 0.02 * this.sr('feast'));
     if (this.player.bloodlust > 0 && this.up('bloodlust', 0)) this.player.bloodlust += 1;
 
@@ -940,7 +1036,7 @@ export class GameScene extends Phaser.Scene {
     if (Math.random() < 0.75) this.dropLoot('obol', e.x, e.y, Math.ceil((2 + Math.random() * 6) * (1 + lvl * 0.3) * purse));
     if (Math.random() < 0.07) this.dropLoot('draught', e.x + 14, e.y + 6, 1);
     if (Math.random() < e.def.itemDropChance) {
-      this.dropLoot('item', e.x - 10, e.y - 4, 1, generateItem(lvl, e.def.id === 'shade' ? 0 : 0.3));
+      this.dropLoot('item', e.x - 10, e.y - 4, 1, generateItem(lvl, e.def.id === 'shade' ? 0 : 0.3, this.cls));
     }
   }
 
@@ -989,7 +1085,7 @@ export class GameScene extends Phaser.Scene {
     p.health = p.stats.maxHealth;
     p.valor = 0;
     p.dash = null;
-    p.whirl = p.aspis = p.bloodlust = 0;
+    p.whirl = p.aspis = p.bloodlust = p.corona = p.aegisHp = p.aegisT = 0;
     p.parts.shield.y = 0;
     p.container.setAlpha(1).setPosition(PLAYER_SPAWN.x, PLAYER_SPAWN.y);
     p.invuln = 2;
@@ -1029,7 +1125,7 @@ export class GameScene extends Phaser.Scene {
     const e: Enemy = {
       def, sprite, x, y, hp: maxHp, maxHp, damage: def.damage * (1 + (lvl - 1) * 0.15),
       state: 'idle', timer: Math.random(), facing: Math.random() * Math.PI * 2, stun: 0, knock: null, alive: true, pack, baseScale,
-      bleed: null, wallTick: 0,
+      bleed: null, wallTick: 0, burn: null, mark: 0, tether: null, foretoldHit: false, frozenBy: null,
     };
     if (def.kind === 'ranged') {
       e.glow = this.add.image(x, y, 'soulfire').setDepth(DEPTH.projectiles).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
@@ -1046,7 +1142,20 @@ export class GameScene extends Phaser.Scene {
       const dx = p.x - e.x, dy = p.y - e.y;
       const dist = Math.hypot(dx, dy);
       const toPlayer = Math.atan2(dy, dx);
-      e.timer -= dt;
+      const ts = this.enemyTimeScale(e);
+      e.timer -= dt * ts;
+      if (e.mark > 0) e.mark = Math.max(0, e.mark - dt);
+      if (e.burn) {
+        e.burn.timer -= dt;
+        if (e.burn.timer <= 0) {
+          e.burn.timer = 0.5;
+          e.burn.ticks--;
+          const b = e.burn;
+          if (b.ticks <= 0) e.burn = null;
+          this.damageEnemy(e, b.dmg, toPlayer + Math.PI, { dot: true, burn: true });
+          if (!e.alive) continue;
+        }
+      }
       if (e.bleed) {
         e.bleed.timer -= dt;
         if (e.bleed.timer <= 0) {
@@ -1072,7 +1181,7 @@ export class GameScene extends Phaser.Scene {
       }
 
       const slowed = this.pools.some((pl) => Phaser.Math.Distance.Between(pl.x, pl.y, e.x, e.y) < pl.r);
-      const speed = def.speed * (slowed ? 0.5 : 1);
+      const speed = def.speed * (slowed ? 0.5 : 1) * ts;
 
       if (p.dead) { e.state = 'idle'; }
       switch (e.state) {
@@ -1188,9 +1297,18 @@ export class GameScene extends Phaser.Scene {
         pr.life = p.dead ? 0 : Math.max(pr.life, 0.1);
         if (Phaser.Math.Distance.Between(p.x, p.y, pr.sprite.x, pr.sprite.y) < Math.max(28, speed * dt + 6)) pr.life = 0;
       }
-      pr.sprite.x += pr.vx * dt;
-      pr.sprite.y += pr.vy * dt;
-      pr.life -= dt;
+      // Enemy missiles crawl through Slow Time.
+      const pdt = pr.owner === 'enemy' && this.inSlowZone(pr.sprite.x, pr.sprite.y) ? dt * 0.3 : dt;
+      pr.sprite.x += pr.vx * pdt;
+      pr.sprite.y += pr.vy * pdt;
+      pr.life -= pdt;
+      if (pr.trail) {
+        pr.trail.t -= dt;
+        if (pr.trail.t <= 0) {
+          pr.trail.t = pr.trail.every;
+          this.zones.push({ kind: 'fire', x: pr.sprite.x, y: pr.sprite.y, r: 42, life: 4, tick: 0.5, dmg: pr.trail.dmg });
+        }
+      }
       if (pr.sprite.y < BANK_Y - 30 && pr.owner === 'player') pr.life = Math.min(pr.life, 0.05);
       if (pr.owner === 'player') {
         for (const e of this.enemies) {
@@ -1198,7 +1316,8 @@ export class GameScene extends Phaser.Scene {
           if (Phaser.Math.Distance.Between(e.x, e.y, pr.sprite.x, pr.sprite.y) < e.def.radius + pr.radius) {
             pr.hit.add(e);
             const close = pr.returning && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) - e.def.radius < 110;
-            this.damageEnemy(e, pr.damage * (close ? 0.8 : 1), Math.atan2(pr.vy, pr.vx));
+            this.damageEnemy(e, pr.damage * (close ? 0.8 : 1), Math.atan2(pr.vy, pr.vx), { lightning: pr.lightning });
+            pr.onHit?.(e);
             if (pr.valorOnHit) { this.gainValor(pr.valorOnHit); pr.valorOnHit = undefined; }
             if (!pr.pierce) { pr.life = 0; break; }
           }
@@ -1395,7 +1514,7 @@ export class GameScene extends Phaser.Scene {
 
   restockShop() {
     const lvl = this.player.level;
-    this.shopStock = Array.from({ length: SHOP_SIZE }, () => generateItem(lvl, 0.8));
+    this.shopStock = Array.from({ length: SHOP_SIZE }, () => generateItem(lvl, 0.8, this.cls));
     this.shopLevel = lvl;
     this.hud.refreshInventory();
   }
@@ -1513,10 +1632,13 @@ export class GameScene extends Phaser.Scene {
 
   private noSave = false;
 
+  /** Set once the player has entered the game, so merely opening the title screen never writes a save. */
+  played = false;
+
   saveProgress() {
     const p = this.player;
-    if (!p || this.noSave) return;
-    writeSave({
+    if (!p || this.noSave || !(this.played ||= this.started)) return;
+    writeSave(this.cls, {
       level: p.level, xp: p.xp, obols: p.obols, draughts: p.draughts,
       equipped: p.equipped, bag: p.bag, shop: { stock: this.shopStock, level: this.shopLevel, buyback: this.buyback, freeRestocks: this.freeRestocks },
       tree: { ranks: p.ranks, upgrades: p.upgrades, loadout: p.loadout },
@@ -1525,7 +1647,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private loadProgress() {
-    const data = loadSave();
+    const data = loadSave(this.cls);
     const p = this.player;
     if (data) {
       p.level = data.level;
@@ -1541,7 +1663,8 @@ export class GameScene extends Phaser.Scene {
       if (data.settings?.autoSalvage) this.autoSalvage = { ...this.autoSalvage, ...data.settings.autoSalvage };
       // Saves from before the skill tree start with every point unspent.
       if (data.tree) {
-        p.ranks = { ...data.tree.ranks, thrust: Math.max(1, data.tree.ranks.thrust ?? 1) };
+        const prim = p.info.primary;
+        p.ranks = { ...data.tree.ranks, [prim]: Math.max(1, data.tree.ranks[prim] ?? 1) };
         p.upgrades = { ...data.tree.upgrades };
         p.loadout = { ...p.loadout, ...data.tree.loadout };
       }
@@ -1556,7 +1679,7 @@ export class GameScene extends Phaser.Scene {
 
   newGame() {
     this.noSave = true;
-    clearSave();
+    clearSave(this.cls);
     location.reload();
   }
 
@@ -1589,6 +1712,7 @@ export class GameScene extends Phaser.Scene {
         }
       }
     }
+    drawOracle(this, g);
     // Bronze Wall: a row of round shields, drawn in code until there is art for it.
     for (const w of this.walls) {
       const a = Math.min(1, w.life * 2);

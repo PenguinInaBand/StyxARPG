@@ -35,7 +35,7 @@
       </div>
       <div class="skills" id="skills"></div>
       <div class="stat res">
-        <div class="lbl"><span>Valor</span><span id="valorText"></span></div>
+        <div class="lbl"><span id="valorLabel">Valor</span><span id="valorText"></span></div>
         <div class="bar"><i id="valorFill"></i></div>
         <div class="sub" id="toll" hidden></div>
       </div>
@@ -113,17 +113,18 @@
       <div class="card wide">
         <span class="eyebrow">Shores of the Styx · playable core</span>
         <h1>Styx</h1>
-        <p>You are a Hoplite, washed up on the banks of the river of the dead. Shades, Bone Hoplites and torch-bearing Lampads stand between you and the ferry.</p>
+        <p>You wash up on the banks of the river of the dead. Shades, Bone Hoplites and torch-bearing Lampads stand between you and the ferry.</p>
+        <div id="classPick" class="classpick" role="radiogroup" aria-label="Choose your hero"></div>
         <div class="controls">
           <div><kbd>Left click</kbd><span>Move. Hold it to keep walking and auto-attack anything in reach.</span></div>
           <div><kbd>W A S D</kbd><span>Move with the keyboard instead</span></div>
-          <div><kbd>Shift + click</kbd><span>Thrust in place</span></div>
-          <div><kbd>Right click</kbd> <kbd>1 2 3 4</kbd><span>The skills you place on your bar</span></div>
+          <div><kbd>Shift + click</kbd><span>Attack in place</span></div>
+          <div><span class="keys"><kbd>Right click</kbd> <kbd>1 2 3 4</kbd></span><span>The skills you place on your bar</span></div>
           <div><kbd>K</kbd><span>Skill tree: spend points, choose upgrades, place skills</span></div>
           <div><kbd>Space</kbd><span>Dodge roll</span></div>
           <div><kbd>Q</kbd><span>Drink a healing draught</span></div>
           <div><kbd>I</kbd><span>Inventory and the merchant</span></div>
-          <div><kbd>P</kbd> <kbd>Esc</kbd><span>Pause</span></div>
+          <div><span class="keys"><kbd>P</kbd> <kbd>Esc</kbd></span><span>Pause</span></div>
         </div>
         <p class="note">Verdigris green always means danger. Gold always means loot.</p>
         <div class="startrow">

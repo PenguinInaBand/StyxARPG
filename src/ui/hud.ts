@@ -17,6 +17,18 @@ const ICONS: Record<SkillId, string> = {
   warcry: '<path d="M4 9 L10 9 L16 4 L16 20 L10 15 L4 15Z" fill="#f0d189"/><path d="M19 8 Q22 12 19 16" fill="none" stroke="#f0d189" stroke-width="1.8" stroke-linecap="round"/>',
   whirl: '<path d="M12 12 m0 -3 a3 3 0 1 1 -3 3 a6 6 0 0 1 6 -6 a9 9 0 0 1 6 9 a9 9 0 0 1 -9 7.5" fill="none" stroke="#f0dcae" stroke-width="1.9" stroke-linecap="round"/><path d="M5 18 L12 19.5 L9 15" fill="none" stroke="#d6a24e" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>',
   leap: '<path d="M3 19 Q9 1 18 15" fill="none" stroke="#f0dcae" stroke-width="1.9" stroke-dasharray="3 2.2" stroke-linecap="round"/><path d="M13 20 L18 15 L23 20" fill="none" stroke="#e07a55" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 22 H24" stroke="#d6a24e" stroke-width="1.6"/>',
+  sunbolt: '<circle cx="12" cy="12" r="5" fill="#ffd27a"/><g stroke="#ffd27a" stroke-width="1.8" stroke-linecap="round"><path d="M12 2.5 V5 M12 19 V21.5 M2.5 12 H5 M19 12 H21.5 M5.3 5.3 L7 7 M17 17 L18.7 18.7 M5.3 18.7 L7 17 M17 7 L18.7 5.3"/></g>',
+  lance: '<path d="M2 21 L19 4" stroke="#fff1c2" stroke-width="3" stroke-linecap="round"/><path d="M2 21 L19 4" stroke="#ffb347" stroke-width="6" stroke-linecap="round" opacity=".35"/><circle cx="19.5" cy="4" r="2.6" fill="#fffbe8"/>',
+  corona: '<circle cx="12" cy="12" r="4" fill="#fff1c2"/><circle cx="12" cy="12" r="8.5" fill="none" stroke="#ffb347" stroke-width="2.2" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="10.8" fill="none" stroke="#ffd27a" stroke-width="1" opacity=".6"/>',
+  chariot: '<circle cx="8" cy="16" r="5" fill="none" stroke="#ffd27a" stroke-width="1.8"/><path d="M8 11 V21 M3 16 H13" stroke="#ffd27a" stroke-width="1.2"/><path d="M11 12 L16 6 Q20 4 22 7 L18 10 L15 13" fill="#ffb347"/><path d="M1 9 H6 M2 5 H7" stroke="#fff1c2" stroke-width="1.6" stroke-linecap="round"/>',
+  spark: '<path d="M7 3 L5 10 L9 10 L6 17" fill="none" stroke="#bfe3ff" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/><path d="M16 6 L14.5 11 L17.5 11 L15 16" fill="none" stroke="#e6f3ff" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="19" cy="19" r="2" fill="#bfe3ff"/>',
+  chain: '<path d="M3 4 L8 10 L5 12 L11 19" fill="none" stroke="#e6f3ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M11 19 L15 12 L13 11 L21 5" fill="none" stroke="#bfe3ff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="11" cy="19" r="2.2" fill="#bfe3ff"/><circle cx="21" cy="5" r="2.2" fill="#bfe3ff"/>',
+  thunderhead: '<path d="M5 13 A4 4 0 0 1 7 5.5 A5 5 0 0 1 16.5 5 A4 4 0 0 1 19 13Z" fill="#7d8aa8"/><path d="M12 13 L9.5 18 L12.5 18 L10.5 22.5" fill="none" stroke="#e6f3ff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>',
+  aegisStorm: '<path d="M12 2.5 L20 6 V12 C20 17 16.5 20 12 21.5 C7.5 20 4 17 4 12 V6Z" fill="none" stroke="#bfe3ff" stroke-width="1.8"/><path d="M13 7 L10 12.5 L13 12.5 L11 17" fill="none" stroke="#e6f3ff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>',
+  foretell: '<path d="M2 12 Q12 3 22 12 Q12 21 2 12Z" fill="none" stroke="#d9d4ff" stroke-width="1.8"/><circle cx="12" cy="12" r="3.4" fill="#d9d4ff"/><circle cx="12" cy="12" r="1.3" fill="#1b1410"/>',
+  thread: '<path d="M3 18 Q8 4 12 12 T21 6" fill="none" stroke="#d9d4ff" stroke-width="1.8" stroke-linecap="round"/><circle cx="3" cy="18" r="2.2" fill="#e07a55"/><circle cx="12" cy="12" r="2.2" fill="#e07a55"/><circle cx="21" cy="6" r="2.2" fill="#e07a55"/>',
+  slowtime: '<circle cx="12" cy="12" r="9" fill="none" stroke="#d9d4ff" stroke-width="1.8"/><path d="M12 6.5 V12 L15.5 14" fill="none" stroke="#d9d4ff" stroke-width="1.8" stroke-linecap="round"/><path d="M12 1.5 V3.5" stroke="#d9d4ff" stroke-width="1.6"/>',
+  moirai: '<path d="M5 3 L19 21 M19 3 L5 21" stroke="#e6e2ff" stroke-width="1.8" stroke-linecap="round"/><circle cx="6" cy="20" r="2.6" fill="none" stroke="#d9d4ff" stroke-width="1.5"/><circle cx="18" cy="20" r="2.6" fill="none" stroke="#d9d4ff" stroke-width="1.5"/><path d="M2 8 Q12 14 22 8" fill="none" stroke="#e07a55" stroke-width="1.2" stroke-dasharray="2 1.6"/>',
   bloodlust: '<path d="M12 2.5 C16 8.5 18.5 11.5 18.5 15 A6.5 6.5 0 0 1 5.5 15 C5.5 11.5 8 8.5 12 2.5Z" fill="#b2442a" stroke="#f0a58c" stroke-width="1.4"/><path d="M9 15.5 A3 3 0 0 0 12 18.5" fill="none" stroke="#ffd9cc" stroke-width="1.4" stroke-linecap="round"/>',
 };
 
@@ -25,6 +37,9 @@ const BRANCH_GLYPH: Record<BranchId, string> = {
   Phalanx: '<path d="M12 3 L19 6 V12 C19 16.5 15.5 19.5 12 21 C8.5 19.5 5 16.5 5 12 V6Z" fill="none" stroke="currentColor" stroke-width="1.8"/>',
   Dory: '<path d="M12 2 L15.5 9 L13 10 V22 H11 V10 L8.5 9Z" fill="currentColor"/>',
   'Fury of Ares': '<path d="M12 2.5 C13 7 18 9 18 14.5 A6 6 0 0 1 6 14.5 C6 11.5 8 10 9 8 C9.5 10 10.5 11 11.5 11 C11 8 11.5 5 12 2.5Z" fill="currentColor"/>',
+  Sunfire: '<circle cx="12" cy="12" r="5" fill="currentColor"/><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2.5 V5 M12 19 V21.5 M2.5 12 H5 M19 12 H21.5 M5.3 5.3 L7 7 M17 17 L18.7 18.7 M5.3 18.7 L7 17 M17 7 L18.7 5.3"/></g>',
+  Storm: '<path d="M14 2 L6 13 L11 13 L9 22 L18 10 L13 10Z" fill="currentColor"/>',
+  Fate: '<path d="M2 12 Q12 3 22 12 Q12 21 2 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.4" fill="currentColor"/>',
 };
 const KEYSTONE_GLYPH = '<path d="M12 2.5 L14.6 9 L21.5 9.3 L16.1 13.6 L18 20.5 L12 16.6 L6 20.5 L7.9 13.6 L2.5 9.3 L9.4 9Z" fill="currentColor"/>';
 const ROMAN = ['I', 'II', 'III', 'IV'];
@@ -44,6 +59,7 @@ export class Hud {
   private slots: { key: 'LMB' | BarSlot; el: HTMLElement; cd: HTMLElement; num: HTMLElement; wasCooling: boolean }[] = [];
   private treeWasPaused = false;
   private pointsHinted = false;
+  private resourceSet = false;
   private fadeTargets: HTMLElement[] = [];
   private toastTimer = 0;
   private lastBuffs = '';
@@ -94,7 +110,7 @@ export class Hud {
     this.slots = [];
     const p = this.scene.player;
     for (const key of ['LMB', ...BAR_SLOTS] as const) {
-      const id = key === 'LMB' ? 'thrust' : p.loadout[key];
+      const id = key === 'LMB' ? p.info.primary : p.loadout[key];
       const s = id ? SKILL_BY_ID[id] : null;
       const el = document.createElement('div');
       el.className = `slot${s ? '' : ' empty'}`;
@@ -115,6 +131,11 @@ export class Hud {
     $('hpText').textContent = `${Math.ceil(Math.max(0, p.health))} / ${st.maxHealth}`;
     $('hpFill').style.width = `${(Math.max(0, p.health) / st.maxHealth) * 100}%`;
     $('valorText').textContent = `${Math.floor(p.valor)} / 100`;
+    if (!this.resourceSet) {
+      this.resourceSet = true;
+      $('valorLabel').textContent = p.info.resource;
+      $('valorFill').style.background = p.info.resourceColor;
+    }
     $('valorFill').style.width = `${p.valor}%`;
     $('lvl').textContent = `${p.level}`;
     $('xpFill').style.width = p.level >= MAX_LEVEL ? '100%' : `${(p.xp / xpToNext(p.level)) * 100}%`;
@@ -122,11 +143,13 @@ export class Hud {
     $('draughts').textContent = `${p.draughts}`;
     const toll = $('toll');
     toll.hidden = !p.hasUnique('ferrymanObol');
-    toll.textContent = p.empoweredThrust ? 'Toll paid: next Thrust is a wave' : `Toll coins ${p.tollCoins} / 3`;
+    toll.textContent = p.empoweredThrust ? 'Toll paid: your next attack is a wave' : `Toll coins ${p.tollCoins} / 3`;
     const buffs = [
       p.warcry > 0 ? `<span class="buff">War Cry · ${p.warcry.toFixed(1)}s</span>` : '',
       p.aspis > 0 ? `<span class="buff">Aspis raised · ${p.aspis.toFixed(1)}s</span>` : '',
       p.bloodlust > 0 ? `<span class="buff red">Bloodlust · ${p.bloodlust.toFixed(1)}s</span>` : '',
+      p.corona > 0 ? `<span class="buff">Corona · ${p.corona.toFixed(1)}s</span>` : '',
+      p.aegisHp > 0 ? `<span class="buff blue">Aegis · ${Math.ceil(p.aegisHp)}</span>` : '',
     ].join('');
     if (buffs !== this.lastBuffs) { $('buffs').innerHTML = buffs; this.lastBuffs = buffs; }
 
@@ -140,7 +163,7 @@ export class Hud {
     badge.hidden = free <= 0;
     badge.textContent = `${free}`;
     for (const ui of this.slots) {
-      const id = ui.key === 'LMB' ? 'thrust' : p.loadout[ui.key];
+      const id = ui.key === 'LMB' ? p.info.primary : p.loadout[ui.key];
       if (!id) continue;
       const s = SKILL_BY_ID[id];
       const cd = p.cooldowns[s.id];
@@ -175,7 +198,7 @@ export class Hud {
 
   flashSkill(id: SkillId) {
     const p = this.scene.player;
-    const ui = this.slots.find((u) => (u.key === 'LMB' ? 'thrust' : p.loadout[u.key]) === id);
+    const ui = this.slots.find((u) => (u.key === 'LMB' ? p.info.primary : p.loadout[u.key]) === id);
     if (!ui) return;
     ui.el.classList.remove('denied');
     void ui.el.offsetWidth;
@@ -355,7 +378,7 @@ export class Hud {
     const p = this.scene.player;
     const s = SKILL_BY_ID[id];
     const rank = p.rank(id);
-    const meta = [s.cost ? `${s.cost} Valor` : null, s.cooldown >= 2 ? `${s.cooldown}s cooldown` : null, `${s.branch} · tier ${ROMAN[s.tier - 1]}`].filter(Boolean).join(' · ');
+    const meta = [s.cost ? `${s.cost} ${p.info.resource}` : null, s.cooldown >= 2 ? `${s.cooldown}s cooldown` : null, `${s.branch} · tier ${ROMAN[s.tier - 1]}`].filter(Boolean).join(' · ');
     const chosen = p.upgrade(id);
     const ups = s.upgrades.map((u, i) => {
       const cls = chosen === undefined ? '' : chosen === i ? ' class="on"' : ' class="off"';
@@ -419,7 +442,7 @@ export class Hud {
     const row = $('treeBar');
     row.innerHTML = '';
     for (const key of ['LMB', ...BAR_SLOTS] as const) {
-      const id = key === 'LMB' ? 'thrust' : p.loadout[key];
+      const id = key === 'LMB' ? p.info.primary : p.loadout[key];
       const el = document.createElement('div');
       el.className = `tslot${id ? '' : ' empty'}${key === 'LMB' ? ' locked' : ''}`;
       el.innerHTML = (id ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg>` : '') + `<span class="key">${key}</span>`;
@@ -433,15 +456,16 @@ export class Hud {
         });
         el.addEventListener('contextmenu', (ev) => { ev.preventDefault(); this.scene.assignSlot(key, null); this.hideTooltip(); });
       }
-      this.tip(el, () => id ? this.skillTooltip(id, key, key === 'LMB' ? 'Left click is always Thrust.' : 'Right-click to clear this slot.') : this.emptySlotTooltip(key));
+      this.tip(el, () => id ? this.skillTooltip(id, key, key === 'LMB' ? `Left click is always ${SKILL_BY_ID[p.info.primary].name}.` : 'Right-click to clear this slot.') : this.emptySlotTooltip(key));
       row.appendChild(el);
     }
 
     const grid = $('treeGrid');
     grid.innerHTML = '';
     grid.appendChild(document.createElement('div'));
-    for (const b of BRANCHES) {
-      const spent = Object.entries(p.ranks).filter(([k]) => NODE_BY_ID[k as NodeId]?.branch === b.id).reduce((a, [k, v]) => a + (v ?? 0) - (k === 'thrust' ? 1 : 0), 0)
+    const branches = BRANCHES.filter((b) => b.cls === p.cls);
+    for (const b of branches) {
+      const spent = Object.entries(p.ranks).filter(([k]) => NODE_BY_ID[k as NodeId]?.branch === b.id).reduce((a, [k, v]) => a + (v ?? 0) - (k === p.info.primary ? 1 : 0), 0)
         + Object.keys(p.upgrades).filter((k) => SKILL_BY_ID[k as SkillId].branch === b.id).length;
       const head = document.createElement('div');
       head.className = 'bhead';
@@ -454,10 +478,10 @@ export class Hud {
       label.className = `tier${open ? ' open' : ''}`;
       label.innerHTML = `<b>${ROMAN[tier - 1]}</b><span>${TIER_POINTS[tier - 1] ? `${TIER_POINTS[tier - 1]} pts` : 'Open'}</span>`;
       grid.appendChild(label);
-      for (const b of BRANCHES) {
+      for (const b of branches) {
         const cell = document.createElement('div');
         cell.className = `tcell${open ? '' : ' locked'}`;
-        const skill = SKILLS.find((s) => s.branch === b.id && s.tier === tier)!;
+        const skill = SKILLS.find((x) => x.branch === b.id && x.tier === tier)!;
         const left = document.createElement('div');
         left.className = 'acol';
         left.appendChild(this.activeNode(skill.id));

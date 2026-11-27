@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<!-- Item icon: 64 x 64. Rarity is shown by the frame in the UI, not in the drawing. -->
+<defs><radialGradient id="gold" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fff1c2"/><stop offset=".35" stop-color="#e3b55a"/><stop offset=".8" stop-color="#8a5f1e"/><stop offset="1" stop-color="#4a300c"/></radialGradient></defs>
+<path d="M28 20 Q24 12 30 6 Q30 12 34 14 Q36 8 34 4 Q42 10 38 20Z" fill="#ffcf6b" opacity=".85"/>
+<path d="M14 26 Q14 46 32 48 Q50 46 50 26Z" fill="url(#gold)" stroke="#4a300c" stroke-width="1.5"/>
+<path d="M12 26 H52" stroke="#4a300c" stroke-width="2" stroke-linecap="round"/>
+<path d="M26 48 L22 58 H42 L38 48" fill="url(#gold)" stroke="#4a300c" stroke-width="1.2"/>
+<path d="M20 34 Q32 40 44 34" fill="none" stroke="#fff1c2" stroke-width="1.2" opacity=".6"/>
+</svg>
