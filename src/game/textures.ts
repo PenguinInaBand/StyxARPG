@@ -114,9 +114,10 @@ export function makeTextures(scene: Phaser.Scene) {
     const { tex, ctx } = canvas(scene, 'vignette', S, S);
     const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2 * 1.08);
     g.addColorStop(0, 'rgba(255,207,138,0.10)');
-    g.addColorStop(0.32, 'rgba(0,0,0,0)');
-    g.addColorStop(0.75, 'rgba(8,5,3,0.55)');
-    g.addColorStop(1, 'rgba(8,5,3,0.85)');
+    // Kept light so enemies at the edges and corners stay readable.
+    g.addColorStop(0.4, 'rgba(0,0,0,0)');
+    g.addColorStop(0.85, 'rgba(8,5,3,0.32)');
+    g.addColorStop(1, 'rgba(8,5,3,0.5)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, S, S);
     tex.refresh();

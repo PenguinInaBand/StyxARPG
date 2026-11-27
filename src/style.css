@@ -250,3 +250,28 @@ kbd { font-family: var(--body); font-size: 11px; font-weight: 600; padding: 1px 
 .tooltip ul.ups li.on { color: var(--gold); }
 .tooltip ul.ups li.off { opacity: .45; }
 @media (max-width: 760px) { .tgrid { grid-template-columns: 34px repeat(3, minmax(0, 1fr)); } .tcell { grid-template-columns: 1fr; } .barrow { grid-template-columns: 1fr; } }
+
+/* HUD pieces fade while an enemy is behind them. */
+.stat, #skills, .topleft, .topright { transition: opacity .18s; }
+.faded { opacity: .28; }
+
+.buybox { margin-top: 14px; }
+.buybox summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; }
+.buybox summary::-webkit-details-marker { display: none; }
+.buybox summary::before { content: "▸"; color: var(--gilt); font-size: 12px; transition: transform .15s; }
+.buybox[open] summary::before { transform: rotate(90deg); }
+.buybox summary:hover { color: var(--gold); }
+.autosalvage { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; font-size: 12px; color: var(--marble-dim); }
+.autosalvage label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; color: var(--marble); }
+.autosalvage input { accent-color: #b08840; margin: 0; }
+.autosalvage .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.autosalvage .dot.common { background: #d9d2c3; }
+.autosalvage .dot.blessed { background: #5b8cff; }
+.buybox summary.subhead { margin: 0; }
+
+/* Grids shrink their cells to fit the panel instead of pushing it wider. */
+#inventory { width: min(680px, calc(100vw - 36px)); overflow-x: hidden; }
+.bag-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.shop-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cell { min-width: 0; }
+.cell img { width: min(40px, 100%); height: auto; }

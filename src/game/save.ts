@@ -19,6 +19,7 @@ export interface SaveData {
   equipped: Partial<Record<Slot, Item>>;
   bag: (Item | null)[];
   shop: { stock: (Item | null)[]; level: number; buyback?: Item[]; freeRestocks?: number };
+  settings?: { autoSalvage?: { common: boolean; blessed: boolean } };
   /** Missing in saves made before the skill tree. */
   tree?: { ranks: Partial<Record<NodeId, number>>; upgrades: Partial<Record<SkillId, 0 | 1>>; loadout: Record<BarSlot, SkillId | null> };
 }

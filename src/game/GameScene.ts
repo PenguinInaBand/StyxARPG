@@ -101,6 +101,8 @@ export class GameScene extends Phaser.Scene {
   /** Items salvaged recently, newest first, so they can be bought back for what they sold for. */
   buyback: Item[] = [];
   freeRestocks = 0;
+  /** Rarities that are salvaged as soon as you pick them up. */
+  autoSalvage: { common: boolean; blessed: boolean } = { common: false, blessed: false };
 
   private vignette!: Phaser.GameObjects.Image;
   private grain!: Phaser.GameObjects.TileSprite;
@@ -152,6 +154,8 @@ export class GameScene extends Phaser.Scene {
     window.addEventListener('pagehide', () => this.saveProgress());
     this.cameras.main.startFollow(this.player.container, true, 0.12, 0.12);
     this.cameras.main.setZoom(CAMERA_ZOOM);
+    // Keep the hero a little above the middle of the screen, so more of the ground below shows above the skill bar.
+    this.cameras.main.setFollowOffset(0, -50);
     this.fx = this.add.graphics().setDepth(DEPTH.fx);
 
     this.vignette = this.add.image(0, 0, 'vignette').setOrigin(0).setScrollFactor(0).setDepth(DEPTH.overlay);
@@ -1278,6 +1282,10 @@ export class GameScene extends Phaser.Scene {
       } else if (l.kind === 'toll') {
         p.tollCoins = Math.min(3, p.tollCoins + 1);
         if (p.tollCoins >= 3 && !p.empoweredThrust) { p.empoweredThrust = true; this.floatText(p.x, p.y - 60, 'Your next Thrust is empowered', '#a9e3cf', 18); }
+      } else if (l.item && (l.item.rarity === 'common' || l.item.rarity === 'blessed') && this.autoSalvage[l.item.rarity]) {
+        const v = this.salvageItem(l.item);
+        this.floatText(l.x, l.y - 14, `Salvaged +${v} obols`, RARITY[l.item.rarity].color, 14);
+        this.hud.refreshInventory();
       } else if (l.item) {
         const slot = p.bag.findIndex((b) => b === null);
         if (slot < 0) {
@@ -1327,14 +1335,26 @@ export class GameScene extends Phaser.Scene {
     const p = this.player;
     const item = p.bag[index];
     if (!item) return;
-    const v = salvageValue(item);
-    p.obols += v;
     p.bag[index] = null;
+    const v = this.salvageItem(item);
+    this.hud.toast(`Salvaged ${item.name} for ${v} obols. You can buy it back from the merchant.`);
+    this.hud.refreshInventory();
+    this.saveProgress();
+  }
+
+  /** Turns an item into obols and keeps it in the merchant's buyback list. Returns the obols gained. */
+  private salvageItem(item: Item) {
+    const v = salvageValue(item);
+    this.player.obols += v;
     this.buyback.unshift(item);
     if (this.buyback.length > BUYBACK_SIZE) this.buyback.length = BUYBACK_SIZE;
     log('SALVAGE', `${item.rarity} ${item.name} for ${v}`);
-    this.hud.toast(`Salvaged ${item.name} for ${v} obols. You can buy it back from the merchant.`);
-    this.hud.refreshInventory();
+    return v;
+  }
+
+  setAutoSalvage(rarity: 'common' | 'blessed', on: boolean) {
+    this.autoSalvage[rarity] = on;
+    log('SETTING', `auto-salvage ${rarity} ${on}`);
     this.saveProgress();
   }
 
@@ -1487,6 +1507,7 @@ export class GameScene extends Phaser.Scene {
       level: p.level, xp: p.xp, obols: p.obols, draughts: p.draughts,
       equipped: p.equipped, bag: p.bag, shop: { stock: this.shopStock, level: this.shopLevel, buyback: this.buyback, freeRestocks: this.freeRestocks },
       tree: { ranks: p.ranks, upgrades: p.upgrades, loadout: p.loadout },
+      settings: { autoSalvage: this.autoSalvage },
     });
   }
 
@@ -1504,6 +1525,7 @@ export class GameScene extends Phaser.Scene {
       this.shopLevel = data.shop.level;
       this.buyback = data.shop.buyback ?? [];
       this.freeRestocks = data.shop.freeRestocks ?? 0;
+      if (data.settings?.autoSalvage) this.autoSalvage = { ...this.autoSalvage, ...data.settings.autoSalvage };
       // Saves from before the skill tree start with every point unspent.
       if (data.tree) {
         p.ranks = { ...data.tree.ranks, thrust: Math.max(1, data.tree.ranks.thrust ?? 1) };
@@ -1591,6 +1613,20 @@ export class GameScene extends Phaser.Scene {
       g.lineStyle(1.5, 0xe0573a, 0.7);
       g.strokeEllipse(e.x, e.y + 4, e.def.radius * 2.6, e.def.radius * 1.6);
     }
+  }
+
+  /** Where living enemies are on the screen, in CSS pixels, so the HUD can fade when one is behind it. */
+  enemyScreenPoints() {
+    const cam = this.cameras.main;
+    const v = cam.worldView;
+    const out: { x: number; y: number; r: number }[] = [];
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const x = (e.x - v.x) * cam.zoom, y = (e.y - v.y) * cam.zoom;
+      if (x < -40 || y < -40 || x > cam.width + 40 || y > cam.height + 40) continue;
+      out.push({ x, y, r: e.def.radius * cam.zoom });
+    }
+    return out;
   }
 
   floatText(x: number, y: number, text: string, color: string, size: number) {

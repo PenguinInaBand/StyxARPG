@@ -33,7 +33,12 @@ export interface Dash {
   trailTimer: number;
 }
 
-export const xpToNext = (level: number) => Math.round(40 * Math.pow(level, 1.6));
+/**
+ * Experience for the next level grows exponentially: each level needs about 30% more kills than the last.
+ * Enemies give more experience as you level, which the second factor matches, so the 1.3 is the real growth.
+ * Level 2 takes about 60, level 10 about 2,100, level 19 about 37,000.
+ */
+export const xpToNext = (level: number) => Math.round(60 * Math.pow(1.3, level - 1) * (1 + 0.25 * (level - 1)));
 /** Extra experience in the first levels so the early game moves quickly: x2.5 at level 1, easing to x1 at level 7. */
 export const earlyXpBonus = (level: number) => Math.max(1, 2.5 - (level - 1) * 0.25);
 
