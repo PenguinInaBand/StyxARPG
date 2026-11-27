@@ -27,6 +27,11 @@ The Hoplite is made of 5 separate parts, which the game moves to animate attacks
 | `hero/hoplite-tunic.svg` | Tunic, shoulders and right hand | |
 | `hero/hoplite-shield.svg` | Shield | On the left arm. The game pushes it forward for Shield Bash. |
 | `hero/hoplite-helmet.svg` | Helmet and crest | Drawn on top of everything. |
+| `hero/oracle-staff.svg` | Oracle's sun staff | In the right hand, like the spear. Nudged forward when she casts Sunbolt. |
+| `hero/oracle-robe.svg` | Oracle's mantle | Behind the body. |
+| `hero/oracle-tunic.svg` | Chiton, shoulders and both hands | |
+| `hero/oracle-censer.svg` | Censer with sacred flame | In the left hand, where the shield goes. |
+| `hero/oracle-laurel.svg` | Hair and laurel wreath | Drawn on top of everything. |
 
 Stacking order, bottom to top: spear, cloak, tunic, shield, helmet.
 

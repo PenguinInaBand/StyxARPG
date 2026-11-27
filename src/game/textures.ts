@@ -139,6 +139,9 @@ export function makeTextures(scene: Phaser.Scene) {
 
   radial(scene, 'glow', 64, [[0, 'rgba(255,255,255,0.9)'], [0.35, 'rgba(255,255,255,0.35)'], [1, 'rgba(255,255,255,0)']]);
   radial(scene, 'soulfire', 40, [[0, 'rgba(230,255,246,1)'], [0.3, 'rgba(124,196,174,0.9)'], [1, 'rgba(124,196,174,0)']]);
+  // Oracle magic: sunlight is warm gold, lightning is cold white-blue.
+  radial(scene, 'sunbolt', 36, [[0, 'rgba(255,252,235,1)'], [0.3, 'rgba(255,210,122,0.95)'], [0.65, 'rgba(255,160,60,0.4)'], [1, 'rgba(255,140,40,0)']]);
+  radial(scene, 'spark', 22, [[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(190,225,255,0.9)'], [1, 'rgba(120,170,255,0)']]);
 
   // Javelin, facing up.
   {
@@ -158,6 +161,16 @@ export function makeTextures(scene: Phaser.Scene) {
     g.addColorStop(0, 'rgba(230,255,246,0.95)'); g.addColorStop(0.4, 'rgba(124,196,174,0.8)'); g.addColorStop(1, 'rgba(29,61,55,0)');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.moveTo(4, 40); ctx.quadraticCurveTo(60, -16, 116, 40); ctx.quadraticCurveTo(60, 10, 4, 40); ctx.fill();
+    tex.refresh();
+  }
+
+  // Chariot of Helios: a blazing arc of sunfire, facing up.
+  {
+    const { tex, ctx } = canvas(scene, 'chariot', 140, 60);
+    const g = ctx.createLinearGradient(0, 0, 0, 60);
+    g.addColorStop(0, 'rgba(255,252,235,1)'); g.addColorStop(0.35, 'rgba(255,200,90,0.9)'); g.addColorStop(1, 'rgba(200,90,20,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.moveTo(4, 50); ctx.quadraticCurveTo(70, -20, 136, 50); ctx.quadraticCurveTo(70, 14, 4, 50); ctx.fill();
     tex.refresh();
   }
 

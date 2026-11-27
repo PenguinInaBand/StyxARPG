@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-64 -112 128 176">
+<!-- Hero template: 128 x 176 units, the character stands on the origin (0,0) and faces up. Keep this viewBox so every part lines up. -->
+<defs><radialGradient id="hair" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#6b4a30"/><stop offset=".6" stop-color="#3a2618"/><stop offset="1" stop-color="#1c120a"/></radialGradient><linearGradient id="leaf" x1="0" x2="1"><stop offset="0" stop-color="#f6dc8a"/><stop offset="1" stop-color="#a7782a"/></linearGradient></defs>
+<path d="M-11 4 Q-9 22 0 26 Q9 22 11 4Z" fill="url(#hair)"/>
+<circle r="11.5" fill="url(#hair)"/>
+<g fill="url(#leaf)" stroke="#5a3d10" stroke-width=".5">
+<ellipse cx="-10" cy="-3" rx="2.2" ry="4.5" transform="rotate(-20 -10 -3)"/><ellipse cx="-8" cy="-8" rx="2.2" ry="4.5" transform="rotate(-45 -8 -8)"/><ellipse cx="-3.5" cy="-11" rx="2.2" ry="4.5" transform="rotate(-75 -3.5 -11)"/>
+<ellipse cx="10" cy="-3" rx="2.2" ry="4.5" transform="rotate(20 10 -3)"/><ellipse cx="8" cy="-8" rx="2.2" ry="4.5" transform="rotate(45 8 -8)"/><ellipse cx="3.5" cy="-11" rx="2.2" ry="4.5" transform="rotate(75 3.5 -11)"/>
+</g>
+<ellipse cx="-4" cy="-3" rx="3" ry="2" fill="#fff0d8" opacity=".25"/>
+</svg>

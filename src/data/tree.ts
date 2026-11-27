@@ -1,18 +1,25 @@
+import type { ClassId } from './classes';
 import { SKILLS, type BranchId, type SkillId } from './skills';
 
-// The Hoplite's skill tree: three branches, each with 4 active skills (see skills.ts),
-// 6 passives and 1 keystone. Tiers open as you spend points anywhere in the tree.
+// Each class's skill tree: three branches, each with 4 active skills (see skills.ts),
+// 6 passives and 1 keystone. Tiers open as you spend points anywhere in the class's tree.
 
 export type PassiveId =
   | 'drill' | 'bronzeSkin' | 'counterstroke' | 'resolve' | 'unbroken' | 'standFirm'
   | 'longShaft' | 'keenPoint' | 'measured' | 'findGap' | 'precision' | 'spearDancer'
   | 'rage' | 'hunger' | 'redMist' | 'feast' | 'wideSwings' | 'trance'
-  | 'wallOfSparta' | 'returningSpear' | 'bloodied';
+  | 'wallOfSparta' | 'returningSpear' | 'bloodied'
+  // Oracle
+  | 'sunlit' | 'kindling' | 'longDay' | 'pyre' | 'radiance' | 'heliotrope'
+  | 'charged' | 'quickened' | 'conduction' | 'staticField' | 'thunderous' | 'galvanic'
+  | 'warded' | 'readSigns' | 'fatedHour' | 'seersCalm' | 'manyThreads' | 'wideSight'
+  | 'midday' | 'eyeOfStorm' | 'foretold';
 
 export type NodeId = SkillId | PassiveId;
 
 export interface PassiveDef {
   id: PassiveId;
+  cls: ClassId;
   name: string;
   branch: BranchId;
   tier: 1 | 2 | 3 | 4;
@@ -28,15 +35,18 @@ export const pointsForLevel = (level: number) => level * 2;
 /** Resetting the tree is free up to level 5, then costs obols. */
 export const resetCost = (level: number) => (level <= 5 ? 0 : level * 12);
 
-export const BRANCHES: { id: BranchId; focus: string }[] = [
-  { id: 'Phalanx', focus: 'Blocking and counterattacks' },
-  { id: 'Dory', focus: 'Spear reach and precision' },
-  { id: 'Fury of Ares', focus: 'Rage and area damage' },
+export const BRANCHES: { id: BranchId; cls: ClassId; focus: string }[] = [
+  { id: 'Phalanx', cls: 'hoplite', focus: 'Blocking and counterattacks' },
+  { id: 'Dory', cls: 'hoplite', focus: 'Spear reach and precision' },
+  { id: 'Fury of Ares', cls: 'hoplite', focus: 'Rage and area damage' },
+  { id: 'Sunfire', cls: 'oracle', focus: "Apollo's light and burning" },
+  { id: 'Storm', cls: 'oracle', focus: "Zeus's lightning and chains" },
+  { id: 'Fate', cls: 'oracle', focus: 'Curses, foresight and time' },
 ];
 
 const per = (n: number, unit = '%') => (r: number) => `${Math.round(n * Math.max(r, 1) * 10) / 10}${unit}`;
 
-export const PASSIVES: PassiveDef[] = [
+const HOPLITE_PASSIVES: Omit<PassiveDef, 'cls'>[] = [
   // Phalanx
   { id: 'drill', name: 'Hoplon Drill', branch: 'Phalanx', tier: 1, maxRank: 3, text: (r) => `+${per(4)(r)} block chance.` },
   { id: 'bronzeSkin', name: 'Bronze Skin', branch: 'Phalanx', tier: 1, maxRank: 3, text: (r) => `+${per(10, '')(r)} armour.` },
@@ -72,12 +82,53 @@ export const PASSIVES: PassiveDef[] = [
   },
 ];
 
+const ORACLE_PASSIVES: Omit<PassiveDef, 'cls'>[] = [
+  // Sunfire
+  { id: 'sunlit', name: 'Sunlit', branch: 'Sunfire', tier: 1, maxRank: 3, text: (r) => `+${per(5)(r)} damage.` },
+  { id: 'kindling', name: 'Kindling', branch: 'Sunfire', tier: 1, maxRank: 3, text: (r) => `Burns deal ${per(15)(r)} more damage.` },
+  { id: 'longDay', name: 'Long Day', branch: 'Sunfire', tier: 2, maxRank: 3, text: (r) => `Insight refills ${per(10)(r)} faster.` },
+  { id: 'pyre', name: 'Pyre', branch: 'Sunfire', tier: 2, maxRank: 2, text: (r) => `Burning enemies take ${per(8)(r)} more damage from you.` },
+  { id: 'radiance', name: 'Radiance', branch: 'Sunfire', tier: 3, maxRank: 3, text: (r) => `+${per(6)(r)} maximum health.` },
+  { id: 'heliotrope', name: 'Heliotrope', branch: 'Sunfire', tier: 3, maxRank: 2, text: (r) => `+${per(5)(r)} movement speed.` },
+  {
+    id: 'midday', name: 'Midday', branch: 'Sunfire', tier: 4, maxRank: 1, keystone: true,
+    text: () => 'Burns never run out while you keep casting, but Insight refills 25% slower.',
+  },
+  // Storm
+  { id: 'charged', name: 'Charged', branch: 'Storm', tier: 1, maxRank: 3, text: (r) => `+${per(3)(r)} critical chance.` },
+  { id: 'quickened', name: 'Quickened', branch: 'Storm', tier: 1, maxRank: 3, text: (r) => `+${per(5)(r)} attack speed.` },
+  { id: 'conduction', name: 'Conduction', branch: 'Storm', tier: 2, maxRank: 3, text: (r) => `Lightning skills deal ${per(10)(r)} more damage.` },
+  { id: 'staticField', name: 'Static Field', branch: 'Storm', tier: 2, maxRank: 2, text: (r) => `Lightning hits give ${per(1, '')(r)} Insight.` },
+  { id: 'thunderous', name: 'Thunderous', branch: 'Storm', tier: 3, maxRank: 3, text: (r) => `+${per(15)(r)} critical damage.` },
+  { id: 'galvanic', name: 'Galvanic', branch: 'Storm', tier: 3, maxRank: 2, text: (r) => `${per(6)(r)} shorter cooldowns.` },
+  {
+    id: 'eyeOfStorm', name: 'Eye of the Storm', branch: 'Storm', tier: 4, maxRank: 1, keystone: true,
+    text: () => 'Chain Lightning jumps 3 extra times, but each jump has a 1 in 6 chance to strike you for 5% of your health.',
+  },
+  // Fate
+  { id: 'warded', name: 'Warded', branch: 'Fate', tier: 1, maxRank: 3, text: (r) => `+${per(10, '')(r)} armour.` },
+  { id: 'readSigns', name: 'Read the Signs', branch: 'Fate', tier: 1, maxRank: 3, text: (r) => `Deal ${per(8)(r)} more damage to enemies that are marked, bound or slowed.` },
+  { id: 'fatedHour', name: 'Fated Hour', branch: 'Fate', tier: 2, maxRank: 3, text: (r) => `Deal ${per(8)(r)} more damage to enemies below 30% health.` },
+  { id: 'seersCalm', name: "Seer's Calm", branch: 'Fate', tier: 2, maxRank: 2, text: (r) => `Take ${per(6)(r)} less damage.` },
+  { id: 'manyThreads', name: 'Many Threads', branch: 'Fate', tier: 3, maxRank: 2, text: (r) => `Thread of Fate binds ${per(1, '')(r)} more enem${r > 1 ? 'ies' : 'y'}.` },
+  { id: 'wideSight', name: 'Wide Sight', branch: 'Fate', tier: 3, maxRank: 3, text: (r) => `Corona, Thunderhead, Foretell and Slow Time cover a ${per(10)(r)} larger area.` },
+  {
+    id: 'foretold', name: 'Foretold', branch: 'Fate', tier: 4, maxRank: 1, keystone: true,
+    text: () => 'Your first hit on each enemy is always critical, but critical hits deal 30% less bonus damage.',
+  },
+];
+
+export const PASSIVES: PassiveDef[] = [
+  ...HOPLITE_PASSIVES.map((p) => ({ ...p, cls: 'hoplite' as const })),
+  ...ORACLE_PASSIVES.map((p) => ({ ...p, cls: 'oracle' as const })),
+];
+
 export const PASSIVE_BY_ID = Object.fromEntries(PASSIVES.map((p) => [p.id, p])) as Record<PassiveId, PassiveDef>;
 
-export interface TreeNode { id: NodeId; branch: BranchId; tier: number; maxRank: number; kind: 'active' | 'passive' | 'keystone' }
+export interface TreeNode { id: NodeId; cls: ClassId; branch: BranchId; tier: number; maxRank: number; kind: 'active' | 'passive' | 'keystone' }
 
 export const NODES: TreeNode[] = [
-  ...SKILLS.map((s) => ({ id: s.id as NodeId, branch: s.branch, tier: s.tier, maxRank: s.maxRank, kind: 'active' as const })),
-  ...PASSIVES.map((p) => ({ id: p.id as NodeId, branch: p.branch, tier: p.tier, maxRank: p.maxRank, kind: p.keystone ? 'keystone' as const : 'passive' as const })),
+  ...SKILLS.map((s) => ({ id: s.id as NodeId, cls: s.cls, branch: s.branch, tier: s.tier, maxRank: s.maxRank, kind: 'active' as const })),
+  ...PASSIVES.map((p) => ({ id: p.id as NodeId, cls: p.cls, branch: p.branch, tier: p.tier, maxRank: p.maxRank, kind: p.keystone ? 'keystone' as const : 'passive' as const })),
 ];
 export const NODE_BY_ID = Object.fromEntries(NODES.map((n) => [n.id, n])) as Record<NodeId, TreeNode>;

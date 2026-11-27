@@ -1,10 +1,11 @@
+import type { ClassId } from './classes';
 export type Slot =
   | 'helmet' | 'breastplate' | 'bracers' | 'greaves' | 'sandals'
   | 'amulet' | 'ring1' | 'ring2' | 'mainHand' | 'offHand';
 
 export type ItemType =
   | 'helmet' | 'breastplate' | 'bracers' | 'greaves' | 'sandals'
-  | 'amulet' | 'ring' | 'spear' | 'shield';
+  | 'amulet' | 'ring' | 'spear' | 'shield' | 'staff' | 'censer';
 
 export type Rarity = 'common' | 'blessed' | 'heroic' | 'unique';
 
@@ -33,12 +34,14 @@ export const STATS: Record<StatKey, StatInfo> = {
   maxHealth: { label: (v) => `+${Math.round(v)} Health`, min: 10, max: 22, scales: true, percent: false },
   block: { label: (v) => `+${pct(v)} Block chance`, min: 0.03, max: 0.07, scales: false, percent: true },
   moveSpeed: { label: (v) => `+${pct(v)} Movement speed`, min: 0.04, max: 0.08, scales: false, percent: true },
-  valorPerHit: { label: (v) => `+${Math.round(v)} Valor per hit`, min: 1, max: 3, scales: false, percent: false },
+  valorPerHit: { label: (v) => `+${Math.round(v)} Valor or Insight per hit`, min: 1, max: 3, scales: false, percent: false },
   cdr: { label: (v) => `−${pct(v)} Cooldowns`, min: 0.04, max: 0.09, scales: false, percent: true },
 };
 
 export interface BaseItem {
   type: ItemType;
+  /** Weapons belong to one class. Armour and jewellery suit everyone. */
+  cls?: ClassId;
   name: string;
   slots: Slot[];
   implicit: Partial<Record<StatKey, number>>;
@@ -52,8 +55,10 @@ export const BASES: BaseItem[] = [
   { type: 'sandals', name: 'Hoplite Sandals', slots: ['sandals'], implicit: { armor: 2, moveSpeed: 0.04 } },
   { type: 'amulet', name: 'Gold Amulet', slots: ['amulet'], implicit: { damagePct: 0.04 } },
   { type: 'ring', name: 'Signet Ring', slots: ['ring1', 'ring2'], implicit: { maxHealth: 8 } },
-  { type: 'spear', name: 'Ash Spear', slots: ['mainHand'], implicit: { damage: 8 } },
-  { type: 'shield', name: 'Bronze Aspis', slots: ['offHand'], implicit: { block: 0.08, armor: 4 } },
+  { type: 'spear', cls: 'hoplite', name: 'Ash Spear', slots: ['mainHand'], implicit: { damage: 8 } },
+  { type: 'shield', cls: 'hoplite', name: 'Bronze Aspis', slots: ['offHand'], implicit: { block: 0.08, armor: 4 } },
+  { type: 'staff', cls: 'oracle', name: 'Laurel Staff', slots: ['mainHand'], implicit: { damage: 8 } },
+  { type: 'censer', cls: 'oracle', name: 'Bronze Censer', slots: ['offHand'], implicit: { cdr: 0.04, damagePct: 0.04 } },
 ];
 
 export const RARITY: Record<Rarity, { label: string; affixes: [number, number]; weight: number; color: string; rank: number }> = {
@@ -63,10 +68,14 @@ export const RARITY: Record<Rarity, { label: string; affixes: [number, number]; 
   unique: { label: 'Unique', affixes: [3, 3], weight: 2, color: '#c56bff', rank: 3 },
 };
 
-export type UniquePower = 'dory300' | 'ferrySandals' | 'ferrymanObol' | 'leonidasAspis';
+export type UniquePower =
+  | 'dory300' | 'ferrySandals' | 'ferrymanObol' | 'leonidasAspis'
+  | 'laurelDelphi' | 'boltZeus' | 'spindleClotho' | 'mantleHelios' | 'eyeGraeae';
 
 export interface UniqueDef {
   id: UniquePower;
+  /** Only drops for this class. Leave out for uniques anyone can use. */
+  cls?: ClassId;
   name: string;
   type: ItemType;
   stats: Partial<Record<StatKey, number>>;
@@ -76,7 +85,7 @@ export interface UniqueDef {
 
 export const UNIQUES: UniqueDef[] = [
   {
-    id: 'dory300', name: 'Dory of the Three Hundred', type: 'spear',
+    id: 'dory300', cls: 'hoplite', name: 'Dory of the Three Hundred', type: 'spear',
     stats: { damage: 6, attackSpeed: 0.08, critDmg: 0.2 },
     power: 'Thrust strikes 3 times, each weaker than the last.',
     flavor: '"Come and take it."',
@@ -90,14 +99,45 @@ export const UNIQUES: UniqueDef[] = [
   {
     id: 'ferrymanObol', name: 'Obol of the Ferryman', type: 'amulet',
     stats: { block: 0.14, damagePct: 0.09, maxHealth: 20 },
-    power: 'Blocking an attack drops a toll coin. Picking up 3 coins makes your next Thrust cross the field as a wave of Styx water.',
+    power: 'Blocking an attack drops a toll coin. Picking up 3 coins makes your next Thrust or Sunbolt cross the field as a wave of Styx water.',
     flavor: '"Everyone pays. The only question is when."',
   },
   {
-    id: 'leonidasAspis', name: 'Aspis of Leonidas', type: 'shield',
+    id: 'leonidasAspis', cls: 'hoplite', name: 'Aspis of Leonidas', type: 'shield',
     stats: { block: 0.1, armor: 14, maxHealth: 25 },
     power: 'Raise the Aspis drags every enemy near you into your shield wall.',
     flavor: '"Then we will fight in the shade."',
+  },
+  // Oracle
+  {
+    id: 'laurelDelphi', cls: 'oracle', name: 'Laurel of Delphi', type: 'helmet',
+    stats: { crit: 0.05, cdr: 0.06, maxHealth: 18 },
+    power: 'A Sunbolt that hits an enemy marked by Foretell splits into three more bolts.',
+    flavor: '"Know thyself. Then know thy enemy."',
+  },
+  {
+    id: 'boltZeus', cls: 'oracle', name: 'Bolt of Zeus', type: 'staff',
+    stats: { damage: 6, critDmg: 0.2, attackSpeed: 0.06 },
+    power: 'Chain Lightning jumps 3 more times, and every jump hits 15% harder than the last.',
+    flavor: '"The sky does not ask permission."',
+  },
+  {
+    id: 'spindleClotho', cls: 'oracle', name: 'Spindle of Clotho', type: 'censer',
+    stats: { damagePct: 0.1, cdr: 0.06, maxHealth: 15 },
+    power: 'Thread of Fate binds twice as many enemies and shares 70% of the damage instead of 40%.',
+    flavor: '"She spins. Her sisters measure, and cut."',
+  },
+  {
+    id: 'mantleHelios', cls: 'oracle', name: 'Mantle of Helios', type: 'breastplate',
+    stats: { armor: 10, maxHealth: 30, damagePct: 0.06 },
+    power: 'Corona lasts twice as long, and you refill Insight 50% faster while it burns.',
+    flavor: '"Every dawn he drives the sun across the sky. Every dusk he is tired."',
+  },
+  {
+    id: 'eyeGraeae', cls: 'oracle', name: 'Eye of the Graeae', type: 'amulet',
+    stats: { crit: 0.04, moveSpeed: 0.06, damagePct: 0.08 },
+    power: 'Inside your own Slow Time you move 30% faster and every hit you land is critical.',
+    flavor: '"Three sisters, one eye, and they still saw you coming."',
   },
 ];
 
@@ -112,6 +152,8 @@ const NOUN: Record<ItemType, string[]> = {
   ring: ['Band', 'Seal', 'Loop'],
   spear: ['Dory', 'Spear', 'Lance'],
   shield: ['Aspis', 'Bulwark', 'Hoplon'],
+  staff: ['Staff', 'Sceptre', 'Rod'],
+  censer: ['Censer', 'Brazier', 'Thurible'],
 };
 const SUFFIX: Record<StatKey, string> = {
   damage: 'of Ares', damagePct: 'of Might', crit: 'of Precision', critDmg: 'of Ruin', attackSpeed: 'of Haste',

@@ -1,12 +1,19 @@
-// The Hoplite's active skills. Each one sits in a branch and tier of the skill tree,
+// Every class's active skills. Each one sits in a branch and tier of its class's skill tree,
 // takes 1 to 5 ranks, and offers a choice of two upgrades once it reaches rank 2.
 
+import type { ClassId } from './classes';
+
 export type SkillId =
+  // Hoplite
   | 'thrust' | 'sweep' | 'javelin' | 'skewer'
   | 'bash' | 'aspis' | 'charge' | 'wall'
-  | 'warcry' | 'whirl' | 'leap' | 'bloodlust';
+  | 'warcry' | 'whirl' | 'leap' | 'bloodlust'
+  // Oracle
+  | 'sunbolt' | 'lance' | 'corona' | 'chariot'
+  | 'spark' | 'chain' | 'thunderhead' | 'aegisStorm'
+  | 'foretell' | 'thread' | 'slowtime' | 'moirai';
 
-export type BranchId = 'Phalanx' | 'Dory' | 'Fury of Ares';
+export type BranchId = 'Phalanx' | 'Dory' | 'Fury of Ares' | 'Sunfire' | 'Storm' | 'Fate';
 /** Skill bar slots. Left click is always Thrust; the rest are chosen in the skill tree. */
 export type BarSlot = 'RMB' | '1' | '2' | '3' | '4';
 export const BAR_SLOTS: BarSlot[] = ['RMB', '1', '2', '3', '4'];
@@ -15,13 +22,14 @@ export interface UpgradeDef { name: string; text: string }
 
 export interface SkillDef {
   id: SkillId;
+  cls: ClassId;
   name: string;
   branch: BranchId;
   tier: 1 | 2 | 3 | 4;
   maxRank: number;
   /** Seconds. Thrust, Sweeping Strike and Javelin Volley scale with attack speed instead of cooldown reduction. */
   cooldown: number;
-  /** Valor spent. */
+  /** Valor or Insight spent. */
   cost: number;
   /** Damage as a multiple of weapon damage at rank 1. */
   mult: number;
@@ -37,7 +45,7 @@ const pct = (n: number) => `${Math.round(n * 100)}%`;
 /** Damage multiplier at a rank: +15% for every rank after the first. */
 export const rankScale = (rank: number) => 1 + 0.15 * Math.max(0, rank - 1);
 
-export const SKILLS: SkillDef[] = [
+const HOPLITE: Omit<SkillDef, 'cls'>[] = [
   // ------------------------------------------------------------ Dory
   {
     id: 'thrust', name: 'Thrust', branch: 'Dory', tier: 1, maxRank: 5, cooldown: 0.55, cost: 0, mult: 1, range: 92, arc: 40,
@@ -139,7 +147,117 @@ export const SKILLS: SkillDef[] = [
   },
 ];
 
+const ORACLE: Omit<SkillDef, 'cls'>[] = [
+  // ------------------------------------------------------------ Sunfire
+  {
+    id: 'sunbolt', name: 'Sunbolt', branch: 'Sunfire', tier: 1, maxRank: 5, cooldown: 0.5, cost: 0, mult: 1, range: 560, arc: 0,
+    text: (r) => `Fire a bolt of sunlight for ${pct(rankScale(r))} weapon damage. Each hit gives back Insight.`,
+    upgrades: [
+      { name: 'Searing Bolt', text: 'Sunbolt sets enemies burning for 40% weapon damage over 3 seconds.' },
+      { name: 'Twin Suns', text: 'Fire two bolts at once, side by side.' },
+    ],
+  },
+  {
+    id: 'lance', name: 'Solar Lance', branch: 'Sunfire', tier: 2, maxRank: 5, cooldown: 1.1, cost: 30, mult: 1.8, range: 460, arc: 0,
+    text: (r) => `A beam of light pierces everything in a line for ${pct(1.8 * rankScale(r))} weapon damage.`,
+    upgrades: [
+      { name: 'Zenith', text: 'The beam deals 50% more damage to burning enemies.' },
+      { name: 'Long Light', text: 'The beam reaches 50% farther and is twice as wide.' },
+    ],
+  },
+  {
+    id: 'corona', name: 'Corona', branch: 'Sunfire', tier: 3, maxRank: 5, cooldown: 12, cost: 0, mult: 0.5, range: 130, arc: 0,
+    text: (r) => `Wreathe yourself in fire for 6 seconds, burning everything near you for ${pct(0.5 * rankScale(r))} weapon damage twice a second.`,
+    upgrades: [
+      { name: 'Solar Flare', text: 'When Corona ends it explodes for 200% weapon damage.' },
+      { name: 'Warm Light', text: 'While Corona burns, you heal 1.5% of your health every second.' },
+    ],
+  },
+  {
+    id: 'chariot', name: 'Chariot of Helios', branch: 'Sunfire', tier: 4, maxRank: 5, cooldown: 16, cost: 40, mult: 3, range: 900, arc: 0,
+    text: (r) => `The sun's chariot thunders across the shore toward the cursor, hitting everything it passes for ${pct(3 * rankScale(r))} weapon damage and setting it burning.`,
+    upgrades: [
+      { name: 'Twin Horses', text: 'Two chariots ride out, either side of the first.' },
+      { name: 'Trail of Fire', text: 'The chariot leaves burning ground that deals 40% weapon damage twice a second.' },
+    ],
+  },
+  // ------------------------------------------------------------ Storm
+  {
+    id: 'spark', name: 'Spark', branch: 'Storm', tier: 1, maxRank: 5, cooldown: 0.35, cost: 8, mult: 0.55, range: 260, arc: 0,
+    text: (r) => `Throw three crackling sparks that dart about in front of you, each dealing ${pct(0.55 * rankScale(r))} weapon damage.`,
+    upgrades: [
+      { name: 'Static', text: 'Every spark that hits gives back 2 Insight.' },
+      { name: 'Overcharge', text: 'Sparks pass through enemies and keep going.' },
+    ],
+  },
+  {
+    id: 'chain', name: 'Chain Lightning', branch: 'Storm', tier: 2, maxRank: 5, cooldown: 0.9, cost: 25, mult: 1.4, range: 460, arc: 0,
+    text: (r) => `Lightning strikes the enemy nearest the cursor for ${pct(1.4 * rankScale(r))} weapon damage, then jumps to 4 more, losing 10% each jump.`,
+    upgrades: [
+      { name: 'Forked', text: 'The lightning jumps 2 more times.' },
+      { name: 'Conductive', text: 'Each jump deals 10% more damage instead of less.' },
+    ],
+  },
+  {
+    id: 'thunderhead', name: 'Thunderhead', branch: 'Storm', tier: 3, maxRank: 5, cooldown: 14, cost: 30, mult: 1.6, range: 160, arc: 0,
+    text: (r) => `Call a storm cloud at the cursor for 5 seconds. It strikes an enemy beneath it every 0.6 seconds for ${pct(1.6 * rankScale(r))} weapon damage.`,
+    upgrades: [
+      { name: 'Squall', text: 'The cloud strikes twice as often.' },
+      { name: 'Following Storm', text: 'The cloud follows you instead of staying put.' },
+    ],
+  },
+  {
+    id: 'aegisStorm', name: 'Aegis of Storms', branch: 'Storm', tier: 4, maxRank: 5, cooldown: 20, cost: 0, mult: 0.6, range: 180, arc: 0,
+    text: (r) => `For 6 seconds a storm shield soaks up damage equal to ${Math.round(25 + 5 * (r - 1))}% of your health, and shocks the two nearest enemies for ${pct(0.6 * rankScale(r))} weapon damage twice a second.`,
+    upgrades: [
+      { name: 'Thunder Ward', text: 'When the shield breaks or ends, it blasts everything around you for 250% weapon damage.' },
+      { name: 'Storm Skin', text: 'The shield soaks up 50% more.' },
+    ],
+  },
+  // ------------------------------------------------------------ Fate
+  {
+    id: 'foretell', name: 'Foretell', branch: 'Fate', tier: 1, maxRank: 5, cooldown: 6, cost: 15, mult: 0, range: 150, arc: 0,
+    text: (r) => `Mark every enemy near the cursor for 8 seconds. Marked enemies take ${Math.round(20 + 4 * (r - 1))}% more damage from you.`,
+    upgrades: [
+      { name: 'Doom Foretold', text: 'Marked enemies explode when they die, dealing 100% weapon damage around them.' },
+      { name: 'Clear Sight', text: 'Marks last twice as long and add another 10% damage.' },
+    ],
+  },
+  {
+    id: 'thread', name: 'Thread of Fate', branch: 'Fate', tier: 2, maxRank: 5, cooldown: 8, cost: 20, mult: 0, range: 200, arc: 0,
+    text: (r) => `Bind up to 4 enemies near the cursor together for ${6 + (r - 1)} seconds. Damage you deal to one is shared at 40% with the others.`,
+    upgrades: [
+      { name: 'Tangled', text: 'Bound enemies move 40% slower.' },
+      { name: 'Snapped Thread', text: 'When a bound enemy dies, the others take 150% weapon damage.' },
+    ],
+  },
+  {
+    id: 'slowtime', name: 'Slow Time', branch: 'Fate', tier: 3, maxRank: 5, cooldown: 16, cost: 25, mult: 0, range: 170, arc: 0,
+    text: (r) => `Slow time in a circle at the cursor for ${5 + 0.5 * (r - 1)} seconds. Enemies and their missiles inside move 60% slower.`,
+    upgrades: [
+      { name: 'Stopped Hour', text: 'Enemies are frozen for 1 second the first time they enter.' },
+      { name: 'Borrowed Time', text: 'Your cooldowns recover twice as fast while you stand inside.' },
+    ],
+  },
+  {
+    id: 'moirai', name: "Moirai's Cut", branch: 'Fate', tier: 4, maxRank: 5, cooldown: 12, cost: 40, mult: 4, range: 520, arc: 0,
+    text: (r) => `Atropos cuts the thread of the enemy nearest the cursor for ${pct(4 * rankScale(r))} weapon damage, doubled below 30% health. If it dies, the cooldown resets.`,
+    upgrades: [
+      { name: 'Atropos', text: 'Enemies below 20% health are cut down outright.' },
+      { name: 'Three Sisters', text: 'Two more enemies nearby are cut for half damage.' },
+    ],
+  },
+];
+
+export const SKILLS: SkillDef[] = [
+  ...HOPLITE.map((s) => ({ ...s, cls: 'hoplite' as const })),
+  ...ORACLE.map((s) => ({ ...s, cls: 'oracle' as const })),
+];
+
 export const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s])) as Record<SkillId, SkillDef>;
 
 /** Skills whose timer is an attack time that scales with attack speed. */
-export const SPEED_SCALED: SkillId[] = ['thrust', 'sweep', 'javelin'];
+export const SPEED_SCALED: SkillId[] = ['thrust', 'sweep', 'javelin', 'sunbolt', 'spark', 'lance', 'chain'];
+
+/** Skills that count as lightning, for Storm passives and Eye of the Storm. */
+export const LIGHTNING: SkillId[] = ['spark', 'chain', 'thunderhead', 'aegisStorm'];

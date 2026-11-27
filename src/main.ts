@@ -3,6 +3,7 @@ import './style.css';
 import { GameScene } from './game/GameScene';
 import { Hud } from './ui/hud';
 import { loadSave } from './game/save';
+import { CLASSES, CLASS_IDS, currentClass, setCurrentClass } from './data/classes';
 import { currentLog, downloadLog, initLogger, log, previousCrash } from './logger';
 
 initLogger();
@@ -64,16 +65,39 @@ game.scene.add('game', GameScene, true, { hud });
 const intro = document.getElementById('intro')!;
 const startBtn = document.getElementById('start')!;
 const newBtn = document.getElementById('newGame')!;
-const save = loadSave();
+const cls = currentClass();
+const save = loadSave(cls);
 if (save) {
   startBtn.textContent = `Continue · Level ${save.level}`;
   newBtn.hidden = false;
+} else {
+  startBtn.textContent = `Begin as the ${CLASSES[cls].name}`;
+}
+
+// Class picker: each class has its own save. Picking another class reloads the game as that class.
+const pick = document.getElementById('classPick')!;
+for (const id of CLASS_IDS) {
+  const info = CLASSES[id];
+  const s = loadSave(id);
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = `classcard${id === cls ? ' on' : ''}`;
+  b.setAttribute('role', 'radio');
+  b.setAttribute('aria-checked', String(id === cls));
+  b.innerHTML = `<b>${info.name}</b><span class="lv">${s ? `Level ${s.level}` : 'New'}</span><span class="bl">${info.blurb}</span>`;
+  b.addEventListener('click', () => {
+    if (id === cls) return;
+    (game.scene.getScene('game') as GameScene).saveProgress();
+    setCurrentClass(id);
+    location.reload();
+  });
+  pick.appendChild(b);
 }
 let confirmNew = false;
 newBtn.addEventListener('click', () => {
   if (!confirmNew) {
     confirmNew = true;
-    newBtn.textContent = 'Click again to erase your save';
+    newBtn.textContent = `Click again to erase your ${CLASSES[cls].name}`;
     return;
   }
   (game.scene.getScene('game') as GameScene).newGame();
@@ -82,7 +106,8 @@ startBtn.addEventListener('click', () => {
   intro.hidden = true;
   const scene = game.scene.getScene('game') as GameScene;
   scene.started = true;
-  log('PLAY', 'entered the Underworld');
+  log('PLAY', `entered the Underworld as the ${CLASSES[cls].name}`);
+  pick.hidden = true;
   startBtn.textContent = 'Back to the fight';
   newBtn.hidden = true;
 });

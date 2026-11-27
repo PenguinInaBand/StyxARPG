@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { ART_RES, HERO_TEMPLATE } from '../data/art';
 import type { Slot, StatKey } from '../data/items';
-import { BAR_SLOTS, SKILL_BY_ID, type BarSlot, type SkillId } from '../data/skills';
+import { BAR_SLOTS, SKILLS, SKILL_BY_ID, type BarSlot, type SkillId } from '../data/skills';
+import { CLASSES, type ClassId, type ClassInfo } from '../data/classes';
 import { NODE_BY_ID, TIER_POINTS, pointsForLevel, type NodeId, type PassiveId } from '../data/tree';
 import { itemStats, starterItem, type Item } from './items';
 
@@ -56,12 +57,12 @@ export class Player {
   equipped: Partial<Record<Slot, Item>> = {};
   bag: (Item | null)[] = Array(BAG_SIZE).fill(null);
 
-  cooldowns: Record<SkillId | 'dodge', number> = {
-    thrust: 0, sweep: 0, javelin: 0, skewer: 0, bash: 0, aspis: 0, charge: 0, wall: 0, warcry: 0, whirl: 0, leap: 0, bloodlust: 0, dodge: 0,
-  };
+  cooldowns = Object.fromEntries([...SKILLS.map((s) => [s.id, 0]), ['dodge', 0]]) as Record<SkillId | 'dodge', number>;
 
-  // Skill tree. Thrust's first rank is free, so every Hoplite can fight.
-  ranks: Partial<Record<NodeId, number>> = { thrust: 1 };
+  readonly cls: ClassId;
+  readonly info: ClassInfo;
+  // Skill tree. The left-click skill's first rank is free, so every hero can fight.
+  ranks: Partial<Record<NodeId, number>> = {};
   /** The upgrade chosen for each skill: 0 for the first option, 1 for the second. */
   upgrades: Partial<Record<SkillId, 0 | 1>> = {};
   loadout: Record<BarSlot, SkillId | null> = { RMB: null, 1: null, 2: null, 3: null, 4: null };
@@ -75,6 +76,12 @@ export class Player {
   lustWindow = 0;
   countered = false;
   moving = false;
+  // Oracle effects.
+  corona = 0;
+  coronaTick = 0;
+  aegisHp = 0;
+  aegisT = 0;
+  aegisTick = 0;
   facing = -Math.PI / 2;
   lockFacing = 0;
   dash: Dash | null = null;
@@ -87,21 +94,26 @@ export class Player {
 
   private cached: Stats | null = null;
 
-  constructor(scene: Phaser.Scene, x: number, y: number) {
+  constructor(scene: Phaser.Scene, x: number, y: number, cls: ClassId = 'hoplite') {
+    this.cls = cls;
+    this.info = CLASSES[cls];
+    this.ranks = { [this.info.primary]: 1 };
     const part = (key: string) =>
       scene.add.image(0, 0, key).setOrigin(HERO_TEMPLATE.originX, HERO_TEMPLATE.originY).setScale(1 / ART_RES);
     const shadow = scene.add.image(5, 9, 'shadow').setDisplaySize(84, 72);
+    // The part names come from the Hoplite; for other classes they hold the matching piece (staff, censer, laurel...).
+    const art = this.info.art;
     this.parts = {
-      spear: part('hoplite-spear'),
-      cloak: part('hoplite-cloak'),
-      tunic: part('hoplite-tunic'),
-      shield: part('hoplite-shield'),
-      helmet: part('hoplite-helmet'),
+      spear: part(art.weapon),
+      cloak: part(art.cloak),
+      tunic: part(art.body),
+      shield: part(art.offhand),
+      helmet: part(art.head),
     };
     const p = this.parts;
     this.container = scene.add.container(x, y, [shadow, p.spear, p.cloak, p.tunic, p.shield, p.helmet]).setDepth(11);
-    this.equipped.mainHand = starterItem('spear');
-    this.equipped.offHand = starterItem('shield');
+    this.equipped.mainHand = starterItem(this.info.starter.mainHand);
+    this.equipped.offHand = starterItem(this.info.starter.offHand);
     this.health = this.stats.maxHealth;
   }
 
@@ -121,17 +133,21 @@ export class Player {
     const unarmed = this.equipped.mainHand ? 0 : 4;
     const lv = this.level - 1;
     const r = (id: PassiveId) => this.rank(id);
+    const ci = this.info;
+    // Hoplite and Oracle passives that give the same stat are added together; a hero only ever has one class's.
     this.cached = {
-      weaponDamage: (g('damage') + unarmed + lv * 1.3) * (1 + g('damagePct') + 0.05 * r('rage')),
-      crit: Math.min(0.75, 0.05 + g('crit') + 0.03 * r('keenPoint')),
-      critDmg: 0.5 + g('critDmg') + 0.15 * r('precision'),
-      attackSpeed: g('attackSpeed') + 0.05 * r('measured'),
-      armor: g('armor') + lv * 1.5 + 10 * r('bronzeSkin'),
-      maxHealth: Math.round((100 + lv * 12 + g('maxHealth')) * (1 + 0.06 * r('unbroken'))),
-      block: Math.min(0.6, 0.04 + g('block') + 0.04 * r('drill') + 0.1 * r('wallOfSparta')),
-      moveSpeed: 210 * (1 + g('moveSpeed') + 0.05 * r('spearDancer')),
-      valorPerHit: 8 + g('valorPerHit') + 2 * r('hunger') + (this.upgrade('thrust') === 1 ? 4 : 0),
-      cdr: Math.min(0.5, g('cdr') + 0.06 * r('trance')),
+      weaponDamage: (g('damage') + unarmed + lv * 1.3) * (1 + g('damagePct') + 0.05 * (r('rage') + r('sunlit'))),
+      crit: Math.min(0.75, 0.05 + g('crit') + 0.03 * (r('keenPoint') + r('charged'))),
+      critDmg: Math.max(0.2, 0.5 + g('critDmg') + 0.15 * (r('precision') + r('thunderous')) - 0.3 * r('foretold')),
+      attackSpeed: g('attackSpeed') + 0.05 * (r('measured') + r('quickened')),
+      armor: g('armor') + lv * ci.armorPerLevel + 10 * (r('bronzeSkin') + r('warded')),
+      maxHealth: Math.round((ci.baseHealth + lv * ci.healthPerLevel + g('maxHealth')) * (1 + 0.06 * (r('unbroken') + r('radiance')))),
+      block: Math.min(0.6, (this.cls === 'hoplite' ? 0.04 : 0) + g('block') + 0.04 * r('drill') + 0.1 * r('wallOfSparta')),
+      moveSpeed: 210 * (1 + g('moveSpeed') + 0.05 * (r('spearDancer') + r('heliotrope'))),
+      valorPerHit: this.cls === 'hoplite'
+        ? 8 + g('valorPerHit') + 2 * r('hunger') + (this.upgrade('thrust') === 1 ? 4 : 0)
+        : 3 + g('valorPerHit'),
+      cdr: Math.min(0.5, g('cdr') + 0.06 * (r('trance') + r('galvanic'))),
     };
     return this.cached;
   }
@@ -156,6 +172,7 @@ export class Player {
   /** Why a node can't take another rank, or null if it can. */
   blockReason(id: NodeId): string | null {
     const node = NODE_BY_ID[id];
+    if (node.cls !== this.cls) return 'Belongs to another class';
     if (this.rank(id) >= node.maxRank) return 'Fully ranked';
     if (!this.tierOpen(node.tier)) return `Spend ${TIER_POINTS[node.tier - 1]} points in the tree to open tier ${node.tier}`;
     if (this.pointsFree <= 0) return 'No skill points left. You get 2 more each level.';
@@ -190,13 +207,13 @@ export class Player {
   }
 
   assign(slot: BarSlot, id: SkillId | null) {
-    if (id && !this.knows(id)) return;
+    if (id && (!this.knows(id) || id === this.info.primary)) return;
     for (const s of BAR_SLOTS) if (id && this.loadout[s] === id) this.loadout[s] = null;
     this.loadout[slot] = id;
   }
 
   resetTree() {
-    this.ranks = { thrust: 1 };
+    this.ranks = { [this.info.primary]: 1 };
     this.upgrades = {};
     this.loadout = { RMB: null, 1: null, 2: null, 3: null, 4: null };
     this.invalidate();
