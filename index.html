@@ -19,6 +19,7 @@
     <div class="topright">
       <span class="coin" aria-hidden="true"></span><b id="obols">0</b><span class="muted">obols</span>
       <button id="invBtn" type="button">Inventory <kbd>I</kbd></button>
+      <button id="pauseBtn" type="button" aria-label="Pause">Pause <kbd>P</kbd></button>
       <button id="helpBtn" type="button" aria-label="Controls">?</button>
       <button id="logBtn" type="button" title="Download the game log">Log</button>
     </div>
@@ -49,12 +50,34 @@
           <div id="statList" class="stat-list"></div>
         </div>
         <div>
-          <h3>Bag</h3>
-          <div id="bag" class="bag-grid"></div>
-          <p class="hint">Click an item to equip it. Right-click to salvage it for obols.</p>
+          <div class="tabs" role="tablist">
+            <button type="button" role="tab" id="tabBag" class="tab" aria-selected="true">Bag</button>
+            <button type="button" role="tab" id="tabShop" class="tab" aria-selected="false">Merchant</button>
+          </div>
+          <div id="bagView">
+            <div class="sortbar"><span>Sort by</span>
+              <button type="button" data-sort="rarity">Rarity</button><button type="button" data-sort="slot">Slot</button><button type="button" data-sort="level">Level</button>
+            </div>
+            <div id="bag" class="bag-grid"></div>
+            <p class="hint">Double-click an item to equip it, or an equipped item to take it off. Right-click to salvage for obols.</p>
+          </div>
+          <div id="shopView" hidden>
+            <p class="hint">Hermes sells fresh wares each time you level up. Double-click an item to buy it.</p>
+            <div id="shop" class="shop-grid"></div>
+            <div class="shopbar"><span class="purse"><span class="coin" aria-hidden="true"></span><b id="shopObols">0</b> obols</span>
+              <button type="button" id="restock">Restock</button></div>
+          </div>
         </div>
       </div>
     </section>
+
+    <div id="paused" class="modal" hidden>
+      <div class="card">
+        <h2>Paused</h2>
+        <p>Your progress is saved. Press <kbd>P</kbd> or <kbd>Esc</kbd> to carry on.</p>
+        <button id="resume" type="button" class="primary">Resume</button>
+      </div>
+    </div>
 
     <div id="tooltip" class="tooltip" hidden></div>
 
@@ -79,10 +102,14 @@
           <div><kbd>1 2 3 4</kbd><span>Shield Bash, Phalanx Charge, War Cry, Javelin Volley</span></div>
           <div><kbd>Space</kbd><span>Dodge roll</span></div>
           <div><kbd>Q</kbd><span>Drink a healing draught</span></div>
-          <div><kbd>I</kbd><span>Inventory</span></div>
+          <div><kbd>I</kbd><span>Inventory and the merchant</span></div>
+          <div><kbd>P</kbd> <kbd>Esc</kbd><span>Pause</span></div>
         </div>
         <p class="note">Verdigris green always means danger. Gold always means loot.</p>
-        <button id="start" type="button" class="primary">Enter the Underworld</button>
+        <div class="startrow">
+          <button id="start" type="button" class="primary">Enter the Underworld</button>
+          <button id="newGame" type="button" class="secondary" hidden>Start a new game</button>
+        </div>
       </div>
     </div>
   </div>

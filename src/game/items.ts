@@ -93,3 +93,27 @@ export function starterItem(type: 'spear' | 'shield'): Item {
   const base = BASES.find((b) => b.type === type)!;
   return { uid: nextUid++, name: base.name, type, rarity: 'common', level: 1, slots: base.slots, implicit: { ...base.implicit }, affixes: [] };
 }
+
+/** Keeps new item ids above any loaded from a save. */
+export function reserveUids(items: Item[]) {
+  for (const i of items) nextUid = Math.max(nextUid, i.uid + 1);
+}
+
+export function buyPrice(item: Item): number {
+  const m = { common: 15, blessed: 45, heroic: 140, unique: 480 }[item.rarity];
+  return Math.round(m * (1 + item.level * 0.25));
+}
+
+const SLOT_ORDER: ItemType[] = ['spear', 'shield', 'helmet', 'breastplate', 'bracers', 'greaves', 'sandals', 'amulet', 'ring'];
+export type SortMode = 'rarity' | 'slot' | 'level';
+
+export function sortItems(items: Item[], mode: SortMode): Item[] {
+  const rank = (i: Item) => ({ common: 0, blessed: 1, heroic: 2, unique: 3 })[i.rarity];
+  const slot = (i: Item) => SLOT_ORDER.indexOf(i.type);
+  const by: Record<SortMode, (a: Item, b: Item) => number> = {
+    rarity: (a, b) => rank(b) - rank(a) || slot(a) - slot(b) || b.level - a.level,
+    slot: (a, b) => slot(a) - slot(b) || rank(b) - rank(a) || b.level - a.level,
+    level: (a, b) => b.level - a.level || rank(b) - rank(a) || slot(a) - slot(b),
+  };
+  return [...items].sort(by[mode]);
+}

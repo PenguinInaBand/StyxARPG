@@ -1,7 +1,7 @@
 import { RARITY, STATS, type Slot } from '../data/items';
 import { SKILLS, type SkillId } from '../data/skills';
 import type { GameScene } from '../game/GameScene';
-import type { Item } from '../game/items';
+import { buyPrice, type Item, type SortMode } from '../game/items';
 import { MAX_LEVEL, xpToNext } from '../game/player';
 
 const ICONS: Record<SkillId, string> = {
@@ -48,6 +48,23 @@ export class Hud {
     $('invClose').addEventListener('click', () => this.closePanels());
     $('respawn').addEventListener('click', () => { $('death').hidden = true; this.scene.respawn(); });
     $('helpBtn').addEventListener('click', () => { this.scene.started = false; $('intro').hidden = false; });
+    $('pauseBtn').addEventListener('click', () => this.togglePause());
+    $('resume').addEventListener('click', () => this.togglePause(false));
+    $('tabBag').addEventListener('click', () => this.showTab('bag'));
+    $('tabShop').addEventListener('click', () => this.showTab('shop'));
+    $('restock').addEventListener('click', () => this.scene.paidRestock());
+    document.querySelectorAll<HTMLButtonElement>('[data-sort]').forEach((b) =>
+      b.addEventListener('click', () => this.scene.sortBag(b.dataset.sort as SortMode)));
+    // Pause and Escape are handled here rather than in the game, so they still work while the game is paused.
+    window.addEventListener('keydown', (ev) => {
+      if (!this.scene.started || !$('death').hidden) return;
+      if (ev.key === 'p' || ev.key === 'P') this.togglePause();
+      else if (ev.key === 'Escape') {
+        if (!$('inventory').hidden) this.closePanels();
+        else this.togglePause();
+      }
+    });
+    window.addEventListener('blur', () => { if (this.scene.started) this.togglePause(true); });
     this.refreshInventory();
   }
 
@@ -110,6 +127,21 @@ export class Hud {
     $('death').hidden = false;
   }
 
+  togglePause(force?: boolean) {
+    const paused = force ?? !this.scene.paused;
+    this.scene.setPaused(paused);
+    $('paused').hidden = !paused;
+    this.hideTooltip();
+  }
+
+  private showTab(tab: 'bag' | 'shop') {
+    $('bagView').hidden = tab !== 'bag';
+    $('shopView').hidden = tab !== 'shop';
+    $('tabBag').setAttribute('aria-selected', String(tab === 'bag'));
+    $('tabShop').setAttribute('aria-selected', String(tab === 'shop'));
+    this.hideTooltip();
+  }
+
   toggleInventory() {
     const inv = $('inventory');
     inv.hidden = !inv.hidden;
@@ -132,7 +164,7 @@ export class Hud {
       const cell = this.cell(item, label, true);
       if (item) {
         cell.title = '';
-        cell.addEventListener('click', () => { this.scene.unequip(slot); this.hideTooltip(); });
+        cell.addEventListener('dblclick', () => { this.scene.unequip(slot); this.hideTooltip(); });
       }
       eq.appendChild(cell);
     }
@@ -141,11 +173,35 @@ export class Hud {
     p.bag.forEach((item, i) => {
       const cell = this.cell(item ?? undefined, '');
       if (item) {
-        cell.addEventListener('click', () => { this.scene.equipFromBag(i); this.hideTooltip(); });
+        cell.addEventListener('dblclick', () => { this.scene.equipFromBag(i); this.hideTooltip(); });
         cell.addEventListener('contextmenu', (ev) => { ev.preventDefault(); this.scene.salvage(i); this.hideTooltip(); });
       }
       bag.appendChild(cell);
     });
+    const shop = $('shop');
+    shop.innerHTML = '';
+    this.scene.shopStock.forEach((item, i) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'ware';
+      const cell = this.cell(item ?? undefined, '', false, true);
+      if (item) {
+        const price = buyPrice(item);
+        cell.addEventListener('dblclick', () => { this.scene.buy(i); this.hideTooltip(); });
+        wrap.append(cell, Object.assign(document.createElement('span'), {
+          className: `price${price > p.obols ? ' short' : ''}`, textContent: `${price}`,
+        }));
+      } else {
+        cell.classList.add('sold');
+        cell.textContent = 'Sold';
+        wrap.append(cell);
+      }
+      shop.appendChild(wrap);
+    });
+    $('shopObols').textContent = `${p.obols}`;
+    const cost = this.scene.restockCost();
+    const restock = $('restock') as HTMLButtonElement;
+    restock.textContent = `Restock now · ${cost} obols`;
+    restock.disabled = p.obols < cost;
     const st = p.stats;
     const rows: [string, string][] = [
       ['Weapon damage', `${Math.round(st.weaponDamage)}`],
@@ -162,14 +218,14 @@ export class Hud {
     $('statList').innerHTML = rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   }
 
-  private cell(item: Item | undefined, emptyLabel: string, showName = false) {
+  private cell(item: Item | undefined, emptyLabel: string, showName = false, forSale = false) {
     const cell = document.createElement('div');
     cell.className = 'cell';
     if (item) {
       cell.dataset.rarity = item.rarity;
       cell.innerHTML = `<img src="${import.meta.env.BASE_URL}assets/items/${item.type}.svg" alt="${item.name}">`
         + (showName ? `<span class="iname" style="color:${RARITY[item.rarity].color}">${item.name}</span>` : '');
-      cell.addEventListener('mouseenter', (ev) => this.showTooltip(this.itemTooltip(item), ev));
+      cell.addEventListener('mouseenter', (ev) => this.showTooltip(this.itemTooltip(item, forSale), ev));
       cell.addEventListener('mousemove', (ev) => this.moveTooltip(ev));
       cell.addEventListener('mouseleave', () => this.hideTooltip());
     } else if (emptyLabel) {
@@ -179,7 +235,7 @@ export class Hud {
     return cell;
   }
 
-  private itemTooltip(item: Item) {
+  private itemTooltip(item: Item, forSale = false) {
     const p = this.scene.player;
     const r = RARITY[item.rarity];
     const lines = [
@@ -188,10 +244,12 @@ export class Hud {
     ];
     const equippedInSlot = item.slots.map((s) => p.equipped[s]).find((x) => x && x.uid !== item.uid);
     const isEquipped = Object.values(p.equipped).some((x) => x?.uid === item.uid);
-    const hint = isEquipped ? 'Click to unequip' : 'Click to equip · Right-click to salvage';
+    const hint = forSale ? `Price ${buyPrice(item)} obols · Double-click to buy`
+      : isEquipped ? 'Double-click to unequip' : 'Double-click to equip · Right-click to salvage';
     return `
+      <div class="rarity-band" style="--rc:${r.color}">${r.label}</div>
       <div class="tname" style="color:${r.color}">${item.name}</div>
-      <div class="ttype">${r.label} ${item.type} · Item level ${item.level}</div>
+      <div class="ttype">${item.type} · Item level ${item.level}</div>
       <div class="div"></div>
       <ul>${lines.join('')}</ul>
       ${item.power ? `<div class="unique">${item.power}</div>` : ''}
@@ -209,6 +267,8 @@ export class Hud {
   private showTooltip(html: string, ev: MouseEvent) {
     const t = $('tooltip');
     t.innerHTML = html;
+    const band = t.querySelector<HTMLElement>('.rarity-band');
+    t.style.borderColor = band ? band.style.getPropertyValue('--rc') : '';
     t.hidden = false;
     this.moveTooltip(ev);
   }

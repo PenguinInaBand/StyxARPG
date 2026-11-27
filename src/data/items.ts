@@ -56,11 +56,11 @@ export const BASES: BaseItem[] = [
   { type: 'shield', name: 'Bronze Aspis', slots: ['offHand'], implicit: { block: 0.08, armor: 4 } },
 ];
 
-export const RARITY: Record<Rarity, { label: string; affixes: [number, number]; weight: number; color: string }> = {
-  common: { label: 'Common', affixes: [0, 0], weight: 50, color: '#ece3d2' },
-  blessed: { label: 'Blessed', affixes: [1, 2], weight: 36, color: '#7d9be0' },
-  heroic: { label: 'Heroic', affixes: [3, 4], weight: 12, color: '#d6a24e' },
-  unique: { label: 'Unique', affixes: [3, 3], weight: 2, color: '#f0d189' },
+export const RARITY: Record<Rarity, { label: string; affixes: [number, number]; weight: number; color: string; rank: number }> = {
+  common: { label: 'Common', affixes: [0, 0], weight: 50, color: '#d9d2c3', rank: 0 },
+  blessed: { label: 'Blessed', affixes: [1, 2], weight: 36, color: '#5b8cff', rank: 1 },
+  heroic: { label: 'Heroic', affixes: [3, 4], weight: 12, color: '#ff9a3c', rank: 2 },
+  unique: { label: 'Unique', affixes: [3, 3], weight: 2, color: '#ffd75e', rank: 3 },
 };
 
 export type UniquePower = 'dory300' | 'ferrySandals' | 'ferrymanObol';

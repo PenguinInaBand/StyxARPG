@@ -184,6 +184,20 @@ export function makeTextures(scene: Phaser.Scene) {
     tex.refresh();
   }
 
+  // A vertical beam of light for heroic and unique drops (tinted by rarity).
+  {
+    const { tex, ctx } = canvas(scene, 'beam', 32, 256);
+    const v = ctx.createLinearGradient(0, 0, 0, 256);
+    v.addColorStop(0, 'rgba(255,255,255,0)'); v.addColorStop(0.7, 'rgba(255,255,255,0.55)'); v.addColorStop(1, 'rgba(255,255,255,0.9)');
+    ctx.fillStyle = v; ctx.fillRect(0, 0, 32, 256);
+    ctx.globalCompositeOperation = 'destination-in';
+    const h = ctx.createLinearGradient(0, 0, 32, 0);
+    h.addColorStop(0, 'rgba(0,0,0,0)'); h.addColorStop(0.5, 'rgba(0,0,0,1)'); h.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = h; ctx.fillRect(0, 0, 32, 256);
+    ctx.globalCompositeOperation = 'source-over';
+    tex.refresh();
+  }
+
   // Soft round shadow for characters.
   radial(scene, 'shadow', 64, [[0, 'rgba(0,0,0,0.6)'], [0.6, 'rgba(0,0,0,0.35)'], [1, 'rgba(0,0,0,0)']]);
 }

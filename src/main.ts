@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import './style.css';
 import { GameScene } from './game/GameScene';
 import { Hud } from './ui/hud';
+import { loadSave } from './game/save';
 import { currentLog, downloadLog, initLogger, log, previousCrash } from './logger';
 
 initLogger();
@@ -61,12 +62,29 @@ const game = new Phaser.Game({
 game.scene.add('game', GameScene, true, { hud });
 
 const intro = document.getElementById('intro')!;
-document.getElementById('start')!.addEventListener('click', () => {
+const startBtn = document.getElementById('start')!;
+const newBtn = document.getElementById('newGame')!;
+const save = loadSave();
+if (save) {
+  startBtn.textContent = `Continue · Level ${save.level}`;
+  newBtn.hidden = false;
+}
+let confirmNew = false;
+newBtn.addEventListener('click', () => {
+  if (!confirmNew) {
+    confirmNew = true;
+    newBtn.textContent = 'Click again to erase your save';
+    return;
+  }
+  (game.scene.getScene('game') as GameScene).newGame();
+});
+startBtn.addEventListener('click', () => {
   intro.hidden = true;
   const scene = game.scene.getScene('game') as GameScene;
   scene.started = true;
   log('PLAY', 'entered the Underworld');
-  document.getElementById('start')!.textContent = 'Back to the fight';
+  startBtn.textContent = 'Back to the fight';
+  newBtn.hidden = true;
 });
 
 // Handy for debugging in the browser console during development.
