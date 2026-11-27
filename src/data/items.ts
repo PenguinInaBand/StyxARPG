@@ -5,7 +5,7 @@ export type Slot =
 
 export type ItemType =
   | 'helmet' | 'breastplate' | 'bracers' | 'greaves' | 'sandals'
-  | 'amulet' | 'ring' | 'spear' | 'shield' | 'staff' | 'censer';
+  | 'amulet' | 'ring' | 'spear' | 'shield' | 'staff' | 'censer' | 'kerykeion' | 'torch';
 
 export type Rarity = 'common' | 'blessed' | 'heroic' | 'unique';
 
@@ -34,7 +34,7 @@ export const STATS: Record<StatKey, StatInfo> = {
   maxHealth: { label: (v) => `+${Math.round(v)} Health`, min: 10, max: 22, scales: true, percent: false },
   block: { label: (v) => `+${pct(v)} Block chance`, min: 0.03, max: 0.07, scales: false, percent: true },
   moveSpeed: { label: (v) => `+${pct(v)} Movement speed`, min: 0.04, max: 0.08, scales: false, percent: true },
-  valorPerHit: { label: (v) => `+${Math.round(v)} Valor or Insight per hit`, min: 1, max: 3, scales: false, percent: false },
+  valorPerHit: { label: (v) => `+${Math.round(v)} Valor, Insight or Souls per hit`, min: 1, max: 3, scales: false, percent: false },
   cdr: { label: (v) => `−${pct(v)} Cooldowns`, min: 0.04, max: 0.09, scales: false, percent: true },
 };
 
@@ -59,6 +59,8 @@ export const BASES: BaseItem[] = [
   { type: 'shield', cls: 'hoplite', name: 'Bronze Aspis', slots: ['offHand'], implicit: { block: 0.08, armor: 4 } },
   { type: 'staff', cls: 'oracle', name: 'Laurel Staff', slots: ['mainHand'], implicit: { damage: 8 } },
   { type: 'censer', cls: 'oracle', name: 'Bronze Censer', slots: ['offHand'], implicit: { cdr: 0.04, damagePct: 0.04 } },
+  { type: 'kerykeion', cls: 'psychopomp', name: "Herald's Wand", slots: ['mainHand'], implicit: { damage: 8 } },
+  { type: 'torch', cls: 'psychopomp', name: 'Grave Torch', slots: ['offHand'], implicit: { maxHealth: 10, damagePct: 0.04 } },
 ];
 
 export const RARITY: Record<Rarity, { label: string; affixes: [number, number]; weight: number; color: string; rank: number }> = {
@@ -70,7 +72,8 @@ export const RARITY: Record<Rarity, { label: string; affixes: [number, number]; 
 
 export type UniquePower =
   | 'dory300' | 'ferrySandals' | 'ferrymanObol' | 'leonidasAspis'
-  | 'laurelDelphi' | 'boltZeus' | 'spindleClotho' | 'mantleHelios' | 'eyeGraeae';
+  | 'laurelDelphi' | 'boltZeus' | 'spindleClotho' | 'mantleHelios' | 'eyeGraeae'
+  | 'torchHecate' | 'coinPersephone' | 'kerykeionHermes' | 'maskThanatos' | 'shroudAsphodel';
 
 export interface UniqueDef {
   id: UniquePower;
@@ -139,6 +142,37 @@ export const UNIQUES: UniqueDef[] = [
     power: 'Inside your own Slow Time you move 30% faster and every hit you land is critical.',
     flavor: '"Three sisters, one eye, and they still saw you coming."',
   },
+  // Psychopomp
+  {
+    id: 'torchHecate', cls: 'psychopomp', name: 'Torch of Hecate', type: 'torch',
+    stats: { damagePct: 0.1, maxHealth: 25, cdr: 0.05 },
+    power: 'Your shades burn the ground they walk on. The fire deals 30% weapon damage twice a second.',
+    flavor: '"Where three roads meet, she holds the light."',
+  },
+  {
+    id: 'coinPersephone', cls: 'psychopomp', name: 'Coin of Persephone', type: 'ring',
+    stats: { maxHealth: 20, crit: 0.04, damagePct: 0.08 },
+    power: 'When one of your summons is destroyed, it comes back once as an asphodel that drains everything near it for 5 seconds.',
+    flavor: '"Six seeds. Half a year in the dark."',
+  },
+  {
+    id: 'kerykeionHermes', cls: 'psychopomp', name: 'Kerykeion of Hermes', type: 'kerykeion',
+    stats: { damage: 6, attackSpeed: 0.08, moveSpeed: 0.05 },
+    power: 'Raise Shade calls two shades at once, and your summons move 40% faster.',
+    flavor: '"Guide of souls, and quick about it."',
+  },
+  {
+    id: 'maskThanatos', cls: 'psychopomp', name: 'Mask of Thanatos', type: 'helmet',
+    stats: { armor: 8, maxHealth: 20, critDmg: 0.2 },
+    power: 'Enemies that die while cursed rise as shades on your side for 8 seconds. They don\'t count toward your limit.',
+    flavor: '"Gentle, they say. Never late."',
+  },
+  {
+    id: 'shroudAsphodel', cls: 'psychopomp', name: 'Shroud of Asphodel', type: 'breastplate',
+    stats: { armor: 10, maxHealth: 30, damagePct: 0.06 },
+    power: 'Draining past full health becomes a ward that soaks damage, up to 30% of your health.',
+    flavor: '"The meadow is grey, and very quiet."',
+  },
 ];
 
 const PREFIX = ['Achaean', 'Myrmidon', 'Spartan', 'Theban', 'Argive', 'Corinthian', 'Olympian', 'Stygian', 'Elysian', 'Thracian'];
@@ -154,6 +188,8 @@ const NOUN: Record<ItemType, string[]> = {
   shield: ['Aspis', 'Bulwark', 'Hoplon'],
   staff: ['Staff', 'Sceptre', 'Rod'],
   censer: ['Censer', 'Brazier', 'Thurible'],
+  kerykeion: ['Wand', 'Kerykeion', 'Rod'],
+  torch: ['Torch', 'Brand', 'Lamp'],
 };
 const SUFFIX: Record<StatKey, string> = {
   damage: 'of Ares', damagePct: 'of Might', crit: 'of Precision', critDmg: 'of Ruin', attackSpeed: 'of Haste',

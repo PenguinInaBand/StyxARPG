@@ -11,6 +11,7 @@ import { buyPrice, generateItem, refreshUnique, reserveUids, salvageValue, sortI
 import { clearSave, loadSave, writeSave } from './save';
 import { BAG_SIZE, MAX_DRAUGHTS, MAX_LEVEL, Player, TOLL_MAX, xpToNext } from './player';
 import { makeTextures } from './textures';
+import { castPsychopomp, drawPsychopomp, enemyTarget, fieldSoothes, hitAlly, psychoDamageMult, psychoOnKill, psychoSlow, updatePsychopomp, type Ally, type Curse, type Drain, type PZone } from './psychopomp';
 import { ELITE_CHANCE, ELITE_REWARD, absorb, cooldownMult, drawElites, eliteIndex, makeElite, onEliteDeath, onEliteHit, rollMods, updateElite, updateHazards, type EliteState, type Hazard } from './elites';
 import { log } from '../logger';
 
@@ -50,6 +51,11 @@ export interface Enemy {
   /** The hero's level when it spawned. Sets its health, damage and experience. */
   level: number;
   elite?: EliteState;
+  // Psychopomp effects on enemies.
+  curse: Curse | null;
+  wither: Drain | null;
+  sworn: { t: number; bonus: number } | null;
+  chill: number;
   /** Swift elites move faster. */
   speedMult?: number;
   /** Called up by a Mourning elite: gives experience but no loot. */
@@ -130,6 +136,8 @@ export class GameScene extends Phaser.Scene {
   loot: Loot[] = [];
   pools: Pool[] = [];
   hazards: Hazard[] = [];
+  allies: Ally[] = [];
+  pzones: PZone[] = [];
   walls: Wall[] = [];
   zones: Zone[] = [];
   tethers: Tether[] = [];
@@ -356,6 +364,7 @@ export class GameScene extends Phaser.Scene {
   /** How close an enemy must be for the left-click skill to reach it. */
   thrustReach() {
     if (this.cls === 'oracle') return SKILL_BY_ID.sunbolt.range - 60;
+    if (this.cls === 'psychopomp') return SKILL_BY_ID.styxTouch.range - 60;
     if (this.sr('returningSpear')) return 300;
     return SKILL_BY_ID.thrust.range * (1 + 0.06 * this.sr('longShaft')) * (this.up('thrust', 0) ? 1.3 : 1);
   }
@@ -363,9 +372,15 @@ export class GameScene extends Phaser.Scene {
     const p = this.player;
     return p.stats.attackSpeed + (p.bloodlust > 0 ? 0.3 : 0) + (id === 'thrust' && this.up('thrust', 1) ? 0.2 : 0);
   }
+  /** Resource a skill costs: doubled by Unbreakable Oath. */
+  skillCost(id: SkillId) {
+    return SKILL_BY_ID[id].cost * (this.sr('unbreakableOath') ? 2 : 1);
+  }
+
   /** The full cooldown of a skill after attack speed or cooldown reduction. */
   cooldownTotal(id: SkillId) {
     const def = SKILL_BY_ID[id];
+    if (id === 'raiseShade' && this.sr('legion')) return 0.25;
     return SPEED_SCALED.includes(id) ? def.cooldown / (1 + this.attackSpeedFor(id)) : def.cooldown * (1 - this.player.stats.cdr);
   }
 
@@ -407,6 +422,7 @@ export class GameScene extends Phaser.Scene {
     this.updateWalls(dt);
     updateOracle(this, dt);
     updateHazards(this, dt);
+    if (this.cls === 'psychopomp') updatePsychopomp(this, dt);
     this.updateLoot();
     this.updateRespawns(dt);
     this.drawFx();
@@ -445,7 +461,8 @@ export class GameScene extends Phaser.Scene {
     } else {
       this.gainValor(this.insightRegen() * dt);
     }
-    p.health = Math.min(p.stats.maxHealth, p.health + p.stats.maxHealth * 0.006 * dt);
+    // Toll Taker: the Psychopomp heals only by draining.
+    if (!this.sr('tollTaker')) p.health = Math.min(p.stats.maxHealth, p.health + p.stats.maxHealth * 0.006 * dt);
   }
 
   private updatePlayerMovement(dt: number) {
@@ -590,9 +607,10 @@ export class GameScene extends Phaser.Scene {
     if (!p.knows(id) || SKILL_BY_ID[id].cls !== this.cls) return;
     const def = SKILL_BY_ID[id];
     if (p.cooldowns[id] > 0) return;
-    if (def.cost > p.valor) { this.hud.flashSkill(id); return; }
+    const cost = this.skillCost(id);
+    if (cost > p.valor) { this.hud.flashSkill(id); return; }
     const st = p.stats;
-    p.valor -= def.cost;
+    p.valor -= cost;
     if (id !== 'thrust') log('SKILL', def.name);
     p.cooldowns[id] = this.cooldownTotal(id);
     p.setFacing(angle);
@@ -605,6 +623,11 @@ export class GameScene extends Phaser.Scene {
     }
     if (def.cls === 'oracle') {
       castOracle(this, id, angle, dmg, rank);
+      p.combatTimer = 0;
+      return;
+    }
+    if (def.cls === 'psychopomp') {
+      castPsychopomp(this, id, angle, dmg, rank);
       p.combatTimer = 0;
       return;
     }
@@ -858,6 +881,7 @@ export class GameScene extends Phaser.Scene {
   private drinkDraught() {
     const p = this.player;
     if (!this.started || this.paused || p.dead || p.draughts <= 0 || p.health >= p.stats.maxHealth) return;
+    if (this.sr('tollTaker')) { this.floatText(p.x, p.y - 50, 'The Toll Taker drinks only life', '#b9b2a4', 16); return; }
     p.draughts--;
     const heal = Math.round(p.stats.maxHealth * 0.45 * (this.sr('bloodied') ? 0.5 : 1));
     p.health = Math.min(p.stats.maxHealth, p.health + heal);
@@ -940,6 +964,7 @@ export class GameScene extends Phaser.Scene {
       .setDepth(DEPTH.projectiles).setRotation(angle + Math.PI / 2).setScale(scale);
     if (tex === 'soulfire' || tex === 'sunbolt' || tex === 'spark' || tex === 'chariot') sprite.setBlendMode(Phaser.BlendModes.ADD);
     this.projectiles.push({ sprite, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life, radius, owner, damage, hit: new Set(), pierce, ...extra });
+    return sprite;
   }
 
   // ---------------------------------------------------------------- damage
@@ -954,6 +979,7 @@ export class GameScene extends Phaser.Scene {
       dmg *= o.mult;
       if (o.crit) opts = { ...opts, forceCrit: true };
     }
+    if (this.cls === 'psychopomp') dmg *= psychoDamageMult(this, e);
     if (p.warcry > 0) dmg *= 1.3 + 0.05 * (this.sr('warcry') - 1);
     if (this.sr('bloodied') && p.health < p.stats.maxHealth / 2) dmg *= 1.4;
     if (e.stun > 0 && this.up('bash', 0)) dmg *= 1.2;
@@ -1013,6 +1039,14 @@ export class GameScene extends Phaser.Scene {
     if (p.aspis > 0 && this.up('aspis', 1)) taken *= 0.7;
     if (!p.moving) taken *= 1 - 0.08 * this.sr('standFirm');
     taken *= 1 - 0.06 * this.sr('seersCalm');
+    taken *= 1 - 0.05 * this.sr('quietEnd');
+    if (source && fieldSoothes(this, source)) taken *= 0.75;
+    if (p.drainWard > 0) {
+      const soak = Math.min(p.drainWard, taken);
+      p.drainWard -= soak;
+      taken -= soak;
+      if (taken <= 0.5) { this.floatText(p.x, p.y - 44, 'Absorbed', '#d8d2c4', 16); return; }
+    }
     if (p.aegisHp > 0) {
       const soak = Math.min(p.aegisHp, taken);
       p.aegisHp -= soak;
@@ -1062,6 +1096,7 @@ export class GameScene extends Phaser.Scene {
     this.gainXp(enemyXp(e.def, e.level) * reward);
     this.gainToll();
     oracleOnKill(this, e);
+    if (this.cls === 'psychopomp') psychoOnKill(this, e);
     if (this.sr('feast')) this.heal(this.player.stats.maxHealth * 0.02 * this.sr('feast'));
     if (this.player.bloodlust > 0 && this.up('bloodlust', 0)) this.player.bloodlust += 1;
 
@@ -1128,7 +1163,7 @@ export class GameScene extends Phaser.Scene {
     p.health = p.stats.maxHealth;
     p.valor = 0;
     p.dash = null;
-    p.whirl = p.aspis = p.bloodlust = p.corona = p.aegisHp = p.aegisT = 0;
+    p.whirl = p.aspis = p.bloodlust = p.corona = p.aegisHp = p.aegisT = p.drainWard = 0;
     p.parts.shield.y = 0;
     p.container.setAlpha(1).setPosition(PLAYER_SPAWN.x, PLAYER_SPAWN.y);
     p.invuln = 2;
@@ -1171,6 +1206,7 @@ export class GameScene extends Phaser.Scene {
       def, level: lvl, sprite, x, y, hp: maxHp, maxHp, damage: enemyDamage(def, lvl),
       state: 'idle', timer: Math.random(), facing: Math.random() * Math.PI * 2, stun: 0, knock: null, alive: true, pack, baseScale,
       bleed: null, wallTick: 0, burn: null, mark: 0, tether: null, foretoldHit: false, frozenBy: null,
+      curse: null, wither: null, sworn: null, chill: 0,
     };
     if (def.kind === 'ranged') {
       e.glow = this.add.image(x, y, 'soulfire').setDepth(DEPTH.projectiles).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
@@ -1185,7 +1221,10 @@ export class GameScene extends Phaser.Scene {
     for (const e of this.enemies) {
       if (!e.alive) continue;
       const def = e.def;
-      const dx = p.x - e.x, dy = p.y - e.y;
+      // Melee enemies may go for the Psychopomp's summons instead of the hero.
+      const foe = def.kind === 'melee' && this.allies.length ? enemyTarget(this, e) : null;
+      const tr = foe ? foe.radius : p.radius;
+      const dx = (foe ? foe.x : p.x) - e.x, dy = (foe ? foe.y : p.y) - e.y;
       const dist = Math.hypot(dx, dy);
       const toPlayer = Math.atan2(dy, dx);
       const ts = this.enemyTimeScale(e);
@@ -1228,17 +1267,17 @@ export class GameScene extends Phaser.Scene {
       }
 
       const slowed = this.pools.some((pl) => Phaser.Math.Distance.Between(pl.x, pl.y, e.x, e.y) < pl.r);
-      const speed = def.speed * (e.speedMult ?? 1) * (slowed ? 0.5 : 1) * ts;
+      const speed = def.speed * (e.speedMult ?? 1) * (slowed ? 0.5 : 1) * ts * (this.cls === 'psychopomp' ? psychoSlow(this, e) : 1);
 
-      if (p.dead) { e.state = 'idle'; }
+      if (p.dead && !foe) { e.state = 'idle'; }
       switch (e.state) {
         case 'idle':
-          if (!p.dead && dist < def.aggro) e.state = 'chase';
+          if ((!p.dead || foe) && dist < def.aggro) e.state = 'chase';
           break;
         case 'chase': {
           e.facing = rotateToward(e.facing, toPlayer, 6 * dt);
           if (def.kind === 'melee') {
-            if (dist - p.radius > def.attackRange) this.moveCircle(e, def.radius, Math.cos(toPlayer) * speed * dt, Math.sin(toPlayer) * speed * dt);
+            if (dist - tr > def.attackRange) this.moveCircle(e, def.radius, Math.cos(toPlayer) * speed * dt, Math.sin(toPlayer) * speed * dt);
             else if (e.timer <= 0) { e.state = 'windup'; e.timer = def.windup; }
           } else {
             const [near, far] = def.keepDistance!;
@@ -1260,7 +1299,10 @@ export class GameScene extends Phaser.Scene {
               const lunge = 14;
               this.moveCircle(e, def.radius, Math.cos(e.facing) * lunge, Math.sin(e.facing) * lunge);
               const facingDiff = Math.abs(Phaser.Math.Angle.Wrap(toPlayer - e.facing));
-              if (dist - p.radius <= def.attackRange + 18 && facingDiff < 1.1) this.damagePlayer(e.damage, e);
+              if (dist - tr <= def.attackRange + 18 && facingDiff < 1.1) {
+                if (foe) hitAlly(this, foe, e.damage, e);
+                else this.damagePlayer(e.damage, e);
+              }
             } else {
               const t = this.torchPoint(e);
               const ang = Math.atan2(p.y - t.y, p.x - t.x);
@@ -1273,7 +1315,7 @@ export class GameScene extends Phaser.Scene {
           break;
         }
         case 'recover':
-          if (def.kind === 'melee' && dist - p.radius > def.attackRange + 10) {
+          if (def.kind === 'melee' && dist - tr > def.attackRange + 10) {
             this.moveCircle(e, def.radius, Math.cos(toPlayer) * speed * 0.5 * dt, Math.sin(toPlayer) * speed * 0.5 * dt);
           }
           e.facing = rotateToward(e.facing, toPlayer, 3 * dt);
@@ -1762,6 +1804,7 @@ export class GameScene extends Phaser.Scene {
     }
     drawOracle(this, g);
     drawElites(this, g);
+    if (this.cls === 'psychopomp') drawPsychopomp(this, g);
     // Bronze Wall: a row of round shields, drawn in code until there is art for it.
     for (const w of this.walls) {
       const a = Math.min(1, w.life * 2);

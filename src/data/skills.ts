@@ -11,9 +11,13 @@ export type SkillId =
   // Oracle
   | 'sunbolt' | 'lance' | 'corona' | 'chariot'
   | 'spark' | 'chain' | 'thunderhead' | 'aegisStorm'
-  | 'foretell' | 'thread' | 'slowtime' | 'moirai';
+  | 'foretell' | 'thread' | 'slowtime' | 'moirai'
+  // Psychopomp
+  | 'raiseShade' | 'shadeHoplite' | 'boundFury' | 'procession'
+  | 'styxTouch' | 'mire' | 'blackCurrent' | 'oath'
+  | 'wither' | 'greyBloom' | 'harvest' | 'fieldAsphodel';
 
-export type BranchId = 'Phalanx' | 'Dory' | 'Fury of Ares' | 'Sunfire' | 'Storm' | 'Fate';
+export type BranchId = 'Phalanx' | 'Dory' | 'Fury of Ares' | 'Sunfire' | 'Storm' | 'Fate' | 'Shades' | 'Styx' | 'Asphodel';
 /** Skill bar slots. Left click is always Thrust; the rest are chosen in the skill tree. */
 export type BarSlot = 'RMB' | '1' | '2' | '3' | '4';
 export const BAR_SLOTS: BarSlot[] = ['RMB', '1', '2', '3', '4'];
@@ -29,7 +33,7 @@ export interface SkillDef {
   maxRank: number;
   /** Seconds. Thrust, Sweeping Strike and Javelin Volley scale with attack speed instead of cooldown reduction. */
   cooldown: number;
-  /** Valor or Insight spent. */
+  /** Valor, Insight or Souls spent. */
   cost: number;
   /** Damage as a multiple of weapon damage at rank 1. */
   mult: number;
@@ -249,15 +253,118 @@ const ORACLE: Omit<SkillDef, 'cls'>[] = [
   },
 ];
 
+const PSYCHOPOMP: Omit<SkillDef, 'cls'>[] = [
+  // ------------------------------------------------------------ Shades
+  {
+    id: 'raiseShade', name: 'Raise Shade', branch: 'Shades', tier: 1, maxRank: 5, cooldown: 1, cost: 20, mult: 0.45, range: 0, arc: 0,
+    text: (r) => `Call a shade from the river to fight beside you for 20 seconds. It strikes for ${pct(0.45 * rankScale(r))} weapon damage. You can keep 3 at once.`,
+    upgrades: [
+      { name: 'Restless Dead', text: 'Shades stay until they are destroyed.' },
+      { name: 'Grave Chill', text: 'Shade hits slow enemies by 30% for 2 seconds.' },
+    ],
+  },
+  {
+    id: 'shadeHoplite', name: 'Shade Hoplite', branch: 'Shades', tier: 2, maxRank: 5, cooldown: 14, cost: 35, mult: 0.9, range: 0, arc: 0,
+    text: (r) => `Raise a dead hoplite for 25 seconds. Enemies near it attack it instead of you. It strikes for ${pct(0.9 * rankScale(r))} weapon damage and has ${100 + 20 * (r - 1)}% of your health.`,
+    upgrades: [
+      { name: 'Bronze Dead', text: 'The hoplite takes 40% less damage.' },
+      { name: 'Shield Bearer', text: 'Its blows stun enemies for 1 second.' },
+    ],
+  },
+  {
+    id: 'boundFury', name: 'Bound Fury', branch: 'Shades', tier: 3, maxRank: 5, cooldown: 16, cost: 30, mult: 0.8, range: 0, arc: 0,
+    text: (r) => `Bind an Erinys to your will for 10 seconds. She flies between enemies, lashing three of them a second for ${pct(0.8 * rankScale(r))} weapon damage.`,
+    upgrades: [
+      { name: 'Vengeance', text: 'Her lashes deal twice as much to enemies below half health.' },
+      { name: 'Unbound', text: 'She stays 5 seconds longer.' },
+    ],
+  },
+  {
+    id: 'procession', name: 'Procession', branch: 'Shades', tier: 4, maxRank: 5, cooldown: 18, cost: 45, mult: 2.4, range: 700, arc: 0,
+    text: (r) => `Six of the dead march out toward the cursor, passing through everything for ${pct(2.4 * rankScale(r))} weapon damage.`,
+    upgrades: [
+      { name: 'Those Who Remain', text: 'Three of the marchers stay behind as shades.' },
+      { name: 'Grand Procession', text: 'Twelve march instead of six, in a wider column.' },
+    ],
+  },
+  // ------------------------------------------------------------ Styx
+  {
+    id: 'styxTouch', name: 'Styx Touch', branch: 'Styx', tier: 1, maxRank: 5, cooldown: 0.55, cost: 0, mult: 0.8, range: 480, arc: 0,
+    text: (r) => `Fling black river water for ${pct(0.8 * rankScale(r))} weapon damage. It curses the enemy, drowning it for 40% weapon damage over 4 seconds (up to 5 curses). Each hit gives Souls.`,
+    upgrades: [
+      { name: 'Deep Water', text: 'Each curse drowns for 70% more.' },
+      { name: 'Split Stream', text: 'Fling three streams in a fan.' },
+    ],
+  },
+  {
+    id: 'mire', name: 'Drowning Mire', branch: 'Styx', tier: 2, maxRank: 5, cooldown: 9, cost: 25, mult: 0.35, range: 140, arc: 0,
+    text: (r) => `Flood the ground at the cursor for 6 seconds. Enemies in it move 50% slower, take ${pct(0.35 * rankScale(r))} weapon damage twice a second and gain a curse every second.`,
+    upgrades: [
+      { name: 'Sucking Mud', text: 'The mire drags enemies toward its middle.' },
+      { name: 'Black Spring', text: 'The mire is 40% wider and lasts 3 seconds longer.' },
+    ],
+  },
+  {
+    id: 'blackCurrent', name: 'Black Current', branch: 'Styx', tier: 3, maxRank: 5, cooldown: 7, cost: 30, mult: 1.6, range: 560, arc: 0,
+    text: (r) => `A wave of the Styx rolls out, hitting everything for ${pct(1.6 * rankScale(r))} weapon damage, pushing it back and giving it 2 curses.`,
+    upgrades: [
+      { name: 'Undertow', text: 'The wave pulls enemies toward you instead of pushing them.' },
+      { name: 'Flood', text: 'Three waves roll out in a fan.' },
+    ],
+  },
+  {
+    id: 'oath', name: 'Oath of the Styx', branch: 'Styx', tier: 4, maxRank: 5, cooldown: 20, cost: 40, mult: 0, range: 220, arc: 0,
+    text: (r) => `Swear every enemy near the cursor to the river for 10 seconds: they take ${25 + 5 * (r - 1)}% more damage, and each one that dies heals you 4% and gives 10 Souls.`,
+    upgrades: [
+      { name: 'Binding Oath', text: 'Sworn enemies can\'t attack for the first 2 seconds.' },
+      { name: 'Oathbreaker', text: 'Sworn enemies burst when they die, giving 3 curses to everything near them.' },
+    ],
+  },
+  // ------------------------------------------------------------ Asphodel
+  {
+    id: 'wither', name: 'Wither', branch: 'Asphodel', tier: 1, maxRank: 5, cooldown: 4, cost: 15, mult: 1.6, range: 460, arc: 0,
+    text: (r) => `Drain the enemy nearest the cursor for ${pct(1.6 * rankScale(r))} weapon damage over 3 seconds, healing you for 40% of it.`,
+    upgrades: [
+      { name: 'Grasping Roots', text: 'Withering enemies move 40% slower.' },
+      { name: 'Spreading Blight', text: 'Wither also drains the two enemies nearest the target.' },
+    ],
+  },
+  {
+    id: 'greyBloom', name: 'Grey Bloom', branch: 'Asphodel', tier: 2, maxRank: 5, cooldown: 10, cost: 25, mult: 0.5, range: 120, arc: 0,
+    text: (r) => `Grow an asphodel at the cursor. For 5 seconds it drains everything near it for ${pct(0.5 * rankScale(r))} weapon damage every second, and heals you for 25% of what it drains.`,
+    upgrades: [
+      { name: 'Pale Meadow', text: 'Three flowers grow in a ring.' },
+      { name: 'Last Bloom', text: 'The flower bursts when it fades, for 200% weapon damage.' },
+    ],
+  },
+  {
+    id: 'harvest', name: 'Harvest', branch: 'Asphodel', tier: 3, maxRank: 5, cooldown: 8, cost: 20, mult: 0.6, range: 230, arc: 0,
+    text: (r) => `Reap every enemy near the cursor for ${pct(0.6 * rankScale(r))} weapon damage, then cash in every curse and drain on them at once for ${130 + 10 * (r - 1)}% of what they had left. Heals you for 10% of it all.`,
+    upgrades: [
+      { name: 'Reaper', text: 'Enemies killed by Harvest give 8 Souls.' },
+      { name: 'Second Sowing', text: 'Enemies harvested are cursed twice again.' },
+    ],
+  },
+  {
+    id: 'fieldAsphodel', name: 'Field of Asphodel', branch: 'Asphodel', tier: 4, maxRank: 5, cooldown: 24, cost: 40, mult: 0.4, range: 240, arc: 0,
+    text: (r) => `Grey flowers cover the ground around you for 8 seconds. Enemies inside take ${pct(0.4 * rankScale(r))} weapon damage twice a second, you heal 1% for each one, and your shades inside deal 30% more.`,
+    upgrades: [
+      { name: 'Wandering Field', text: 'The field follows you.' },
+      { name: 'Deep Rest', text: 'Enemies inside deal 25% less damage.' },
+    ],
+  },
+];
+
 export const SKILLS: SkillDef[] = [
   ...HOPLITE.map((s) => ({ ...s, cls: 'hoplite' as const })),
   ...ORACLE.map((s) => ({ ...s, cls: 'oracle' as const })),
+  ...PSYCHOPOMP.map((s) => ({ ...s, cls: 'psychopomp' as const })),
 ];
 
 export const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s])) as Record<SkillId, SkillDef>;
 
 /** Skills whose timer is an attack time that scales with attack speed. */
-export const SPEED_SCALED: SkillId[] = ['thrust', 'sweep', 'javelin', 'sunbolt', 'spark', 'lance', 'chain'];
+export const SPEED_SCALED: SkillId[] = ['thrust', 'sweep', 'javelin', 'sunbolt', 'spark', 'lance', 'chain', 'styxTouch', 'raiseShade'];
 
 /** Skills that count as lightning, for Storm passives and Eye of the Storm. */
 export const LIGHTNING: SkillId[] = ['spark', 'chain', 'thunderhead', 'aegisStorm'];

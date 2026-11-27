@@ -29,6 +29,18 @@ const ICONS: Record<SkillId, string> = {
   thread: '<path d="M3 18 Q8 4 12 12 T21 6" fill="none" stroke="#d9d4ff" stroke-width="1.8" stroke-linecap="round"/><circle cx="3" cy="18" r="2.2" fill="#e07a55"/><circle cx="12" cy="12" r="2.2" fill="#e07a55"/><circle cx="21" cy="6" r="2.2" fill="#e07a55"/>',
   slowtime: '<circle cx="12" cy="12" r="9" fill="none" stroke="#d9d4ff" stroke-width="1.8"/><path d="M12 6.5 V12 L15.5 14" fill="none" stroke="#d9d4ff" stroke-width="1.8" stroke-linecap="round"/><path d="M12 1.5 V3.5" stroke="#d9d4ff" stroke-width="1.6"/>',
   moirai: '<path d="M5 3 L19 21 M19 3 L5 21" stroke="#e6e2ff" stroke-width="1.8" stroke-linecap="round"/><circle cx="6" cy="20" r="2.6" fill="none" stroke="#d9d4ff" stroke-width="1.5"/><circle cx="18" cy="20" r="2.6" fill="none" stroke="#d9d4ff" stroke-width="1.5"/><path d="M2 8 Q12 14 22 8" fill="none" stroke="#e07a55" stroke-width="1.2" stroke-dasharray="2 1.6"/>',
+  raiseShade: '<path d="M7 21 V11 A5 5 0 0 1 17 11 V21 L14.5 19 L12 21 L9.5 19Z" fill="#e6efe9" opacity=".85"/><circle cx="10" cy="11" r="1.3" fill="#1b1410"/><circle cx="14" cy="11" r="1.3" fill="#1b1410"/><path d="M12 1.5 V5 M10 3 H14" stroke="#9fd9c6" stroke-width="1.6" stroke-linecap="round"/>',
+  shadeHoplite: '<circle cx="12" cy="13" r="8" fill="none" stroke="#e6efe9" stroke-width="1.8"/><path d="M8 13 Q12 5 16 13 V18 H8Z" fill="#9fd9c6" opacity=".7"/><path d="M12 2 V6" stroke="#e6efe9" stroke-width="2" stroke-linecap="round"/>',
+  boundFury: '<path d="M12 6 L4 3 L7 10 L2 12 L8 14 L6 20 L12 16 L18 20 L16 14 L22 12 L17 10 L20 3Z" fill="#c0392b" opacity=".85"/><circle cx="12" cy="11" r="2.4" fill="#e6efe9"/>',
+  procession: '<g fill="#e6efe9" opacity=".85"><path d="M3 21 V15 A2.5 2.5 0 0 1 8 15 V21Z"/><path d="M9.5 18 V12 A2.5 2.5 0 0 1 14.5 12 V18Z"/><path d="M16 15 V9 A2.5 2.5 0 0 1 21 9 V15Z"/></g><path d="M3 6 H15 M12 3 L15 6 L12 9" fill="none" stroke="#9fd9c6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+  styxTouch: '<path d="M12 2.5 C16 8.5 18.5 11.5 18.5 15 A6.5 6.5 0 0 1 5.5 15 C5.5 11.5 8 8.5 12 2.5Z" fill="#1d3d37" stroke="#9fd9c6" stroke-width="1.6"/><path d="M9 15.5 A3 3 0 0 0 12 18.5" fill="none" stroke="#e6efe9" stroke-width="1.4" stroke-linecap="round"/>',
+  mire: '<ellipse cx="12" cy="15" rx="10" ry="5" fill="#1d3d37" stroke="#9fd9c6" stroke-width="1.6"/><path d="M7 14 Q9 12 11 14 T15 14" fill="none" stroke="#e6efe9" stroke-width="1.2"/><circle cx="16" cy="7" r="1.8" fill="#9fd9c6"/><circle cx="9" cy="5" r="1.2" fill="#9fd9c6"/>',
+  blackCurrent: '<path d="M2 16 Q12 0 22 16 Q12 7 2 16Z" fill="#9fd9c6"/><path d="M4 21 Q12 12 20 21" fill="none" stroke="#e6efe9" stroke-width="1.6" stroke-linecap="round"/>',
+  oath: '<circle cx="12" cy="12" r="9" fill="none" stroke="#9fd9c6" stroke-width="1.8"/><path d="M7 12 H17 M12 7 V17" stroke="#e6efe9" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="#e6efe9" stroke-width="1.4"/>',
+  wither: '<path d="M12 21 V10" stroke="#a99282" stroke-width="1.8" stroke-linecap="round"/><path d="M12 12 Q6 10 5 4 Q11 5 12 12Z M12 14 Q18 12 19 6 Q13 7 12 14Z" fill="#8a7d6a"/><path d="M4 21 H20" stroke="#b2442a" stroke-width="1.6" stroke-linecap="round"/>',
+  greyBloom: '<g fill="#f4efe2" stroke="#8a8070" stroke-width=".6"><circle cx="12" cy="6" r="3"/><circle cx="7" cy="10" r="3"/><circle cx="17" cy="10" r="3"/><circle cx="9" cy="15" r="3"/><circle cx="15" cy="15" r="3"/></g><circle cx="12" cy="11" r="2.2" fill="#9fd9c6"/>',
+  harvest: '<path d="M5 21 L14 4" stroke="#a99282" stroke-width="2" stroke-linecap="round"/><path d="M14 4 Q22 6 21 14 Q18 8 12 8Z" fill="#e6efe9"/><circle cx="6" cy="9" r="1.6" fill="#9fd9c6"/><circle cx="18" cy="19" r="1.6" fill="#9fd9c6"/>',
+  fieldAsphodel: '<path d="M2 20 H22" stroke="#8a8070" stroke-width="1.6"/><g fill="#f4efe2"><circle cx="5" cy="15" r="2.2"/><circle cx="12" cy="11" r="2.6"/><circle cx="19" cy="15" r="2.2"/><circle cx="8.5" cy="7" r="1.8"/><circle cx="16" cy="6" r="1.8"/></g><path d="M5 20 V16 M12 20 V12 M19 20 V16" stroke="#9fd9c6" stroke-width="1.2"/>',
   bloodlust: '<path d="M12 2.5 C16 8.5 18.5 11.5 18.5 15 A6.5 6.5 0 0 1 5.5 15 C5.5 11.5 8 8.5 12 2.5Z" fill="#b2442a" stroke="#f0a58c" stroke-width="1.4"/><path d="M9 15.5 A3 3 0 0 0 12 18.5" fill="none" stroke="#ffd9cc" stroke-width="1.4" stroke-linecap="round"/>',
 };
 
@@ -40,6 +52,9 @@ const BRANCH_GLYPH: Record<BranchId, string> = {
   Sunfire: '<circle cx="12" cy="12" r="5" fill="currentColor"/><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2.5 V5 M12 19 V21.5 M2.5 12 H5 M19 12 H21.5 M5.3 5.3 L7 7 M17 17 L18.7 18.7 M5.3 18.7 L7 17 M17 7 L18.7 5.3"/></g>',
   Storm: '<path d="M14 2 L6 13 L11 13 L9 22 L18 10 L13 10Z" fill="currentColor"/>',
   Fate: '<path d="M2 12 Q12 3 22 12 Q12 21 2 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.4" fill="currentColor"/>',
+  Shades: '<path d="M6 22 V11 A6 6 0 0 1 18 11 V22 L15 19.5 L12 22 L9 19.5Z" fill="currentColor"/>',
+  Styx: '<path d="M2 9 Q7 5 12 9 T22 9 M2 15 Q7 11 12 15 T22 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  Asphodel: '<g fill="currentColor"><circle cx="12" cy="6" r="3"/><circle cx="7" cy="10" r="3"/><circle cx="17" cy="10" r="3"/><circle cx="9" cy="15" r="3"/><circle cx="15" cy="15" r="3"/></g>',
 };
 const KEYSTONE_GLYPH = '<path d="M12 2.5 L14.6 9 L21.5 9.3 L16.1 13.6 L18 20.5 L12 16.6 L6 20.5 L7.9 13.6 L2.5 9.3 L9.4 9Z" fill="currentColor"/>';
 const ROMAN = ['I', 'II', 'III', 'IV'];
@@ -116,7 +131,7 @@ export class Hud {
       el.className = `slot${s ? '' : ' empty'}`;
       el.innerHTML = (s ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[s.id]}</svg>` : '')
         + '<span class="cd"></span><span class="num"></span>'
-        + (s?.cost ? `<span class="cost">${s.cost}</span>` : '') + `<span class="key">${key}</span>`;
+        + (s?.cost ? `<span class="cost">${this.scene.skillCost(s.id)}</span>` : '') + `<span class="key">${key}</span>`;
       el.addEventListener('mouseenter', (ev) => this.showTooltip(id ? this.skillTooltip(id, key) : this.emptySlotTooltip(key), ev as MouseEvent));
       el.addEventListener('mousemove', (ev) => this.moveTooltip(ev as MouseEvent));
       el.addEventListener('mouseleave', () => this.hideTooltip());
@@ -150,6 +165,8 @@ export class Hud {
       p.bloodlust > 0 ? `<span class="buff red">Bloodlust · ${p.bloodlust.toFixed(1)}s</span>` : '',
       p.corona > 0 ? `<span class="buff">Corona · ${p.corona.toFixed(1)}s</span>` : '',
       p.aegisHp > 0 ? `<span class="buff blue">Aegis · ${Math.ceil(p.aegisHp)}</span>` : '',
+      this.scene.allies.length ? `<span class="buff teal">Summons · ${this.scene.allies.length}</span>` : '',
+      p.drainWard > 0 ? `<span class="buff">Asphodel ward · ${Math.ceil(p.drainWard)}</span>` : '',
     ].join('');
     if (buffs !== this.lastBuffs) { $('buffs').innerHTML = buffs; this.lastBuffs = buffs; }
 
@@ -174,7 +191,7 @@ export class Hud {
       ui.cd.style.background = frac > 0 ? `conic-gradient(rgba(8,5,3,.82) 0 ${frac * 100}%, transparent ${frac * 100}%)` : 'none';
       ui.num.textContent = cooling ? (cd < 3 ? cd.toFixed(1) : `${Math.ceil(cd)}`) : '';
       ui.el.classList.toggle('cooling', cooling);
-      ui.el.classList.toggle('nocost', s.cost > p.valor);
+      ui.el.classList.toggle('nocost', this.scene.skillCost(s.id) > p.valor);
       if (ui.wasCooling && !cooling) {
         ui.el.classList.remove('ready');
         void ui.el.offsetWidth;
@@ -433,7 +450,7 @@ export class Hud {
     const p = this.scene.player;
     const s = SKILL_BY_ID[id];
     const rank = p.rank(id);
-    const meta = [s.cost ? `${s.cost} ${p.info.resource}` : null, s.cooldown >= 2 ? `${s.cooldown}s cooldown` : null, `${s.branch} · tier ${ROMAN[s.tier - 1]}`].filter(Boolean).join(' · ');
+    const meta = [s.cost ? `${this.scene.skillCost(s.id)} ${p.info.resource}` : null, s.cooldown >= 2 ? `${s.cooldown}s cooldown` : null, `${s.branch} · tier ${ROMAN[s.tier - 1]}`].filter(Boolean).join(' · ');
     const chosen = p.upgrade(id);
     const ups = s.upgrades.map((u, i) => {
       const cls = chosen === undefined ? '' : chosen === i ? ' class="on"' : ' class="off"';

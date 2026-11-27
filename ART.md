@@ -32,8 +32,17 @@ The Hoplite is made of 5 separate parts, which the game moves to animate attacks
 | `hero/oracle-tunic.svg` | Chiton, shoulders and both hands | |
 | `hero/oracle-censer.svg` | Censer with sacred flame | In the left hand, where the shield goes. |
 | `hero/oracle-laurel.svg` | Hair and laurel wreath | Drawn on top of everything. |
+| `hero/psychopomp-wand.svg` | Herald's wand (kerykeion) with snakes and wings | In the right hand, like the spear. |
+| `hero/psychopomp-shroud.svg` | Grey burial shroud | Behind the body. |
+| `hero/psychopomp-tunic.svg` | Dark chiton, shoulders and both hands | |
+| `hero/psychopomp-torch.svg` | Grave torch with a pale river flame | In the left hand, where the shield goes. |
+| `hero/psychopomp-hood.svg` | Hood with an asphodel flower | Drawn on top of everything. |
 
 Stacking order, bottom to top: spear, cloak, tunic, shield, helmet.
+
+## Psychopomp summons
+
+The Psychopomp's summons reuse the enemy drawings for now, tinted pale: the Shade for shades and for Procession, the Bone Hoplite for the Shade Hoplite, and the Lampad tinted red for the Bound Fury. They'd look best with their own drawings on the same 80 × 80 canvas.
 
 ## Enemies
 
@@ -51,7 +60,7 @@ Stacking order, bottom to top: spear, cloak, tunic, shield, helmet.
 | Files | Canvas | Notes |
 | --- | --- | --- |
 | `props/column.svg` | 64 × 64 | Column stump from above. |
-| `items/*.svg` | 64 × 64 | One icon per item type: helmet, breastplate, bracers, greaves, sandals, amulet, ring, spear, shield. The interface adds a coloured frame for rarity, so don't draw rarity into the icon. |
+| `items/*.svg` | 64 × 64 | One icon per item type: helmet, breastplate, bracers, greaves, sandals, amulet, ring, spear, shield, staff, censer, kerykeion, torch. The interface adds a coloured frame for rarity, so don't draw rarity into the icon. |
 
 ## Drawn in code (not art files)
 

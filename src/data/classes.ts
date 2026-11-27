@@ -1,6 +1,6 @@
 // The playable classes. Each has its own resource, starting gear, art and skill tree.
 
-export type ClassId = 'hoplite' | 'oracle';
+export type ClassId = 'hoplite' | 'oracle' | 'psychopomp';
 
 export interface ClassInfo {
   id: ClassId;
@@ -14,14 +14,14 @@ export interface ClassInfo {
   /** Resource gained per second, all the time. The Hoplite builds Valor by hitting instead. */
   regen: number;
   /** The skill on left click. It is always known and can't be moved. */
-  primary: 'thrust' | 'sunbolt';
+  primary: 'thrust' | 'sunbolt' | 'styxTouch';
   baseHealth: number;
   healthPerLevel: number;
   armorPerLevel: number;
   /** Art keys for the five hero parts, in drawing order. */
   art: { weapon: string; cloak: string; body: string; offhand: string; head: string };
   /** Item types the class starts with in its hands. */
-  starter: { mainHand: 'spear' | 'staff'; offHand: 'shield' | 'censer' };
+  starter: { mainHand: 'spear' | 'staff' | 'kerykeion'; offHand: 'shield' | 'censer' | 'torch' };
 }
 
 export const CLASSES: Record<ClassId, ClassInfo> = {
@@ -39,9 +39,16 @@ export const CLASSES: Record<ClassId, ClassInfo> = {
     art: { weapon: 'oracle-staff', cloak: 'oracle-robe', body: 'oracle-tunic', offhand: 'oracle-censer', head: 'oracle-laurel' },
     starter: { mainHand: 'staff', offHand: 'censer' },
   },
+  psychopomp: {
+    id: 'psychopomp', name: 'Psychopomp', resource: 'Souls', resourceColor: '#5fa893', regen: 3, primary: 'styxTouch',
+    blurb: 'A guide of the dead. Raises shades, curses with river water and drains life. Kills and hits give Souls.',
+    baseHealth: 90, healthPerLevel: 11, armorPerLevel: 1,
+    art: { weapon: 'psychopomp-wand', cloak: 'psychopomp-shroud', body: 'psychopomp-tunic', offhand: 'psychopomp-torch', head: 'psychopomp-hood' },
+    starter: { mainHand: 'kerykeion', offHand: 'torch' },
+  },
 };
 
-export const CLASS_IDS: ClassId[] = ['hoplite', 'oracle'];
+export const CLASS_IDS: ClassId[] = ['hoplite', 'oracle', 'psychopomp'];
 
 const CLASS_KEY = 'styx-class';
 
@@ -49,7 +56,7 @@ const CLASS_KEY = 'styx-class';
 export function currentClass(): ClassId {
   try {
     const c = localStorage.getItem(CLASS_KEY);
-    return c === 'oracle' ? 'oracle' : 'hoplite';
+    return c === 'oracle' || c === 'psychopomp' ? c : 'hoplite';
   } catch {
     return 'hoplite';
   }

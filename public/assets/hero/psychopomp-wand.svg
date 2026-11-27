@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-64 -112 128 176">
+<!-- Hero template: 128 x 176 units, the character stands on the origin (0,0) and faces up. Keep this viewBox so every part lines up. -->
+<defs><linearGradient id="wood" x1="0" x2="1"><stop offset="0" stop-color="#2a1c12"/><stop offset=".45" stop-color="#7a5a3c"/><stop offset="1" stop-color="#1e140c"/></linearGradient><radialGradient id="silver" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#f4f7f2"/><stop offset=".4" stop-color="#b9c4bc"/><stop offset="1" stop-color="#4c5852"/></radialGradient></defs>
+<rect x="20" y="-62" width="4" height="92" rx="2" fill="url(#wood)"/>
+<g fill="none" stroke="#7cc4ae" stroke-width="2" stroke-linecap="round"><path d="M22 -30 Q30 -38 22 -46 Q14 -54 22 -62"/><path d="M22 -30 Q14 -38 22 -46 Q30 -54 22 -62"/></g>
+<path d="M22 -70 Q10 -80 4 -74 Q12 -72 22 -66Z M22 -70 Q34 -80 40 -74 Q32 -72 22 -66Z" fill="url(#silver)" stroke="#2c3430" stroke-width=".8"/>
+<circle cx="22" cy="-70" r="4" fill="url(#silver)" stroke="#2c3430" stroke-width=".8"/>
+</svg>

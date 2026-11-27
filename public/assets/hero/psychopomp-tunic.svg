@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-64 -112 128 176">
+<!-- Hero template: 128 x 176 units, the character stands on the origin (0,0) and faces up. Keep this viewBox so every part lines up. -->
+<defs><radialGradient id="cloth" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#5e5a52"/><stop offset=".55" stop-color="#36332e"/><stop offset="1" stop-color="#1b1916"/></radialGradient><radialGradient id="skin" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#e6d6c4"/><stop offset=".6" stop-color="#a99282"/><stop offset="1" stop-color="#5a4a40"/></radialGradient></defs>
+<ellipse rx="24" ry="15" fill="url(#cloth)"/>
+<g fill="none" stroke="#14120f" stroke-width="1.1" stroke-linecap="round" opacity=".6"><path d="M-16 -8 Q-10 2 -12 12"/><path d="M-4 -12 Q0 0 -2 13"/><path d="M8 -11 Q10 0 7 12"/></g>
+<ellipse cx="22" cy="-6" rx="5.5" ry="8.5" fill="url(#skin)"/><circle cx="22" cy="-10" r="5" fill="url(#skin)"/>
+<ellipse cx="-22" cy="-6" rx="5.5" ry="8.5" fill="url(#skin)"/>
+</svg>
