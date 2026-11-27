@@ -2,7 +2,20 @@
 
 A top-down action RPG set on the shores of the river Styx, styled like a Renaissance painting. It runs in the browser.
 
-This is the **playable core**: one class (the Hoplite), six skills, three enemy types, loot with random stats, three unique items and an inventory. The design doc covers the full plan: four classes, skill trees, the Charon boss and more.
+This is the **playable core**: one class (the Hoplite) with a full skill tree, three enemy types, loot with random stats, three unique items, an inventory and a merchant. The design doc covers the full plan: four classes, the Charon boss and more.
+
+## The Hoplite's skill tree
+
+Press **K** to open it. The game pauses while it's open.
+
+- You get **2 skill points per level** (40 by level 20), and the tree holds about 120 ranks, so you have to choose.
+- There are **three branches**: Phalanx (blocking and counterattacks), Dory (spear reach and precision) and Fury of Ares (rage and area damage). Each has 4 active skills, 6 passives and 1 keystone.
+- **Tiers** open once you've spent 5, 12 and 20 points anywhere in the tree. Keystones sit in the last tier.
+- Each active skill has up to 5 ranks. At rank 2 you pick **one of two upgrades** that changes how it works.
+- Thrust is always on left click. Drag any other learned skill onto right click or 1 to 4.
+- **Reset tree** returns every point. It's free up to level 5, then costs obols.
+
+Skills, passives and keystones live in `src/data/skills.ts` and `src/data/tree.ts`.
 
 ## Play it locally
 
@@ -22,11 +35,8 @@ Then open the address it prints, usually http://localhost:5173.
 | Left click | Move, or attack the enemy you click with Thrust. Hold it to keep moving toward the cursor while auto-attacking anything in reach. |
 | W A S D | Move with the keyboard |
 | Shift + left click | Thrust in place |
-| Right click | Sweeping Strike (25 Valor) |
-| 1 | Shield Bash: stuns, and breaks a Bone Hoplite's guard |
-| 2 | Phalanx Charge |
-| 3 | War Cry |
-| 4 | Javelin Volley (35 Valor) |
+| Right click, 1, 2, 3, 4 | The skills you place on your bar in the skill tree |
+| K | Skill tree |
 | Space | Dodge roll |
 | Q | Drink a healing draught |
 | I | Inventory and the merchant. Double-click to equip, unequip or buy; right-click to salvage. The merchant keeps your last 8 salvaged items to buy back, and each level up earns a free restock. |
