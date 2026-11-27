@@ -593,6 +593,19 @@ export class GameScene extends Phaser.Scene {
         this.tweens.add({ targets: p.parts.shield, y: -12, duration: 120 });
         this.time.delayedCall(p.aspis * 1000, () => { p.parts.shield.y = 0; });
         this.floatText(p.x, p.y - 60, 'Aspis raised', '#d6a24e', 20);
+        if (p.hasUnique('leonidasAspis')) {
+          // Aspis of Leonidas: haul nearby enemies in against the shield.
+          for (const e of this.enemies) {
+            if (!e.alive) continue;
+            const d = Phaser.Math.Distance.Between(e.x, e.y, p.x, p.y);
+            if (d > 300 || d < e.def.radius + p.radius + 20) continue;
+            const a = Math.atan2(p.y - e.y, p.x - e.x);
+            const pull = (d - e.def.radius - p.radius - 16) / 0.2;
+            e.knock = { vx: Math.cos(a) * pull, vy: Math.sin(a) * pull, t: 0.2 };
+          }
+          const ring = this.add.circle(p.x, p.y, 300).setStrokeStyle(3, 0xc56bff, 0.7).setDepth(DEPTH.fx);
+          this.tweens.add({ targets: ring, radius: 30, alpha: 0, duration: 260, onComplete: () => ring.destroy() });
+        }
         break;
       }
       case 'charge': {

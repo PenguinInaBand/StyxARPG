@@ -60,10 +60,10 @@ export const RARITY: Record<Rarity, { label: string; affixes: [number, number]; 
   common: { label: 'Common', affixes: [0, 0], weight: 50, color: '#d9d2c3', rank: 0 },
   blessed: { label: 'Blessed', affixes: [1, 2], weight: 36, color: '#5b8cff', rank: 1 },
   heroic: { label: 'Heroic', affixes: [3, 4], weight: 12, color: '#ff9a3c', rank: 2 },
-  unique: { label: 'Unique', affixes: [3, 3], weight: 2, color: '#ffd75e', rank: 3 },
+  unique: { label: 'Unique', affixes: [3, 3], weight: 2, color: '#c56bff', rank: 3 },
 };
 
-export type UniquePower = 'dory300' | 'ferrySandals' | 'ferrymanObol';
+export type UniquePower = 'dory300' | 'ferrySandals' | 'ferrymanObol' | 'leonidasAspis';
 
 export interface UniqueDef {
   id: UniquePower;
@@ -92,6 +92,12 @@ export const UNIQUES: UniqueDef[] = [
     stats: { block: 0.14, damagePct: 0.09, maxHealth: 20 },
     power: 'Blocking an attack drops a toll coin. Picking up 3 coins makes your next Thrust cross the field as a wave of Styx water.',
     flavor: '"Everyone pays. The only question is when."',
+  },
+  {
+    id: 'leonidasAspis', name: 'Aspis of Leonidas', type: 'shield',
+    stats: { block: 0.1, armor: 14, maxHealth: 25 },
+    power: 'Raise the Aspis drags every enemy near you into your shield wall.',
+    flavor: '"Then we will fight in the shade."',
   },
 ];
 
