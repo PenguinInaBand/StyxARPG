@@ -16,7 +16,7 @@ export interface SaveData {
   draughts: number;
   equipped: Partial<Record<Slot, Item>>;
   bag: (Item | null)[];
-  shop: { stock: (Item | null)[]; level: number };
+  shop: { stock: (Item | null)[]; level: number; buyback?: Item[]; freeRestocks?: number };
 }
 
 export function loadSave(): SaveData | null {

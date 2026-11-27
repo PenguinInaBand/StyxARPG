@@ -59,13 +59,16 @@
               <button type="button" data-sort="rarity">Rarity</button><button type="button" data-sort="slot">Slot</button><button type="button" data-sort="level">Level</button>
             </div>
             <div id="bag" class="bag-grid"></div>
-            <p class="hint">Double-click an item to equip it, or an equipped item to take it off. Right-click to salvage for obols.</p>
+            <p class="hint">Double-click an item to equip it, or an equipped item to take it off. Right-click to salvage for obols; the merchant keeps your last 8 for buyback.</p>
           </div>
           <div id="shopView" hidden>
-            <p class="hint">Hermes sells fresh wares each time you level up. Double-click an item to buy it.</p>
+            <p class="hint">Double-click an item to buy it. Each level you gain earns one free restock.</p>
             <div id="shop" class="shop-grid"></div>
             <div class="shopbar"><span class="purse"><span class="coin" aria-hidden="true"></span><b id="shopObols">0</b> obols</span>
               <button type="button" id="restock">Restock</button></div>
+            <h3 class="subhead">Buy back</h3>
+            <div id="buyback" class="shop-grid"></div>
+            <p id="buybackEmpty" class="hint">Items you salvage appear here, so you can buy them back for what you got.</p>
           </div>
         </div>
       </div>

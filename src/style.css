@@ -151,6 +151,8 @@ kbd { font-family: var(--body); font-size: 11px; font-weight: 600; padding: 1px 
 .sortbar button, .shopbar button { background: rgba(10,7,5,.6); border: 1px solid var(--gilt); padding: 3px 10px; font-size: 12px; }
 .sortbar button:hover, .shopbar button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
 .shopbar button:disabled { opacity: .45; cursor: not-allowed; }
+.shopbar button.free { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 10px rgba(240,209,137,.35); }
+.subhead { margin: 16px 0 0; font-family: var(--display); font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--gilt); }
 .shop-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 12px; }
 .ware { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
 .price { text-align: center; font-family: var(--display); font-weight: 700; font-size: 15px; color: var(--gold); font-variant-numeric: tabular-nums; }

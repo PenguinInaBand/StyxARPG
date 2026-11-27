@@ -16,6 +16,7 @@ export const BANK_Y = 290;
 const PLAYER_SPAWN = { x: 1300, y: 1450 };
 const PACKS_ALIVE = 7;
 export const SHOP_SIZE = 8;
+const BUYBACK_SIZE = 8;
 /** How far the camera is zoomed in. Art is loaded at 2x, so it stays sharp up to about 2. */
 export const CAMERA_ZOOM = 1.35;
 
@@ -84,6 +85,9 @@ export class GameScene extends Phaser.Scene {
   paused = false;
   shopStock: (Item | null)[] = [];
   shopLevel = 0;
+  /** Items salvaged recently, newest first, so they can be bought back for what they sold for. */
+  buyback: Item[] = [];
+  freeRestocks = 0;
 
   private vignette!: Phaser.GameObjects.Image;
   private grain!: Phaser.GameObjects.TileSprite;
@@ -647,7 +651,9 @@ export class GameScene extends Phaser.Scene {
     this.gainXp(Math.round(e.def.xp * (1 + (this.player.level - 1) * 0.25)));
 
     const lvl = this.player.level;
-    if (Math.random() < 0.55) this.dropLoot('obol', e.x, e.y, Math.ceil((1 + Math.random() * 4) * (1 + lvl * 0.3)));
+    // About 2.5x the old gold: drops more often, and tougher foes carry more.
+    const purse = e.def.id === 'shade' ? 1 : 1.4;
+    if (Math.random() < 0.75) this.dropLoot('obol', e.x, e.y, Math.ceil((2 + Math.random() * 6) * (1 + lvl * 0.3) * purse));
     if (Math.random() < 0.07) this.dropLoot('draught', e.x + 14, e.y + 6, 1);
     if (Math.random() < e.def.itemDropChance) {
       this.dropLoot('item', e.x - 10, e.y - 4, 1, generateItem(lvl, e.def.id === 'shade' ? 0 : 0.3));
@@ -668,8 +674,8 @@ export class GameScene extends Phaser.Scene {
       this.floatText(p.x, p.y - 70, `Level ${p.level}`, '#f0d189', 30);
       const ring = this.add.circle(p.x, p.y, 10).setStrokeStyle(3, GOLD, 1).setDepth(DEPTH.fx);
       this.tweens.add({ targets: ring, radius: 120, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
-      this.hud.toast(`You reached level ${p.level}. The merchant has new stock.`);
-      this.restockShop();
+      this.freeRestocks++;
+      this.hud.toast(`You reached level ${p.level}. The merchant offers you a free restock.`);
       log('LEVEL', `${p.level}`);
     }
     if (p.level >= MAX_LEVEL) p.xp = 0;
@@ -1019,7 +1025,10 @@ export class GameScene extends Phaser.Scene {
     const v = salvageValue(item);
     p.obols += v;
     p.bag[index] = null;
-    this.hud.toast(`Salvaged ${item.name} for ${v} obols`);
+    this.buyback.unshift(item);
+    if (this.buyback.length > BUYBACK_SIZE) this.buyback.length = BUYBACK_SIZE;
+    log('SALVAGE', `${item.rarity} ${item.name} for ${v}`);
+    this.hud.toast(`Salvaged ${item.name} for ${v} obols. You can buy it back from the merchant.`);
     this.hud.refreshInventory();
     this.saveProgress();
   }
@@ -1057,6 +1066,13 @@ export class GameScene extends Phaser.Scene {
 
   paidRestock() {
     const p = this.player;
+    if (this.freeRestocks > 0) {
+      this.freeRestocks--;
+      log('SHOP', `free restock, ${this.freeRestocks} left`);
+      this.restockShop();
+      this.saveProgress();
+      return;
+    }
     const cost = this.restockCost();
     if (p.obols < cost) { this.hud.toast(`Restocking costs ${cost} obols.`); return; }
     p.obols -= cost;
@@ -1082,6 +1098,23 @@ export class GameScene extends Phaser.Scene {
     this.saveProgress();
   }
 
+  buyBack(index: number) {
+    const p = this.player;
+    const item = this.buyback[index];
+    if (!item) return;
+    const price = salvageValue(item);
+    if (p.obols < price) { this.hud.toast(`You need ${price - p.obols} more obols.`); return; }
+    const free = p.bag.findIndex((b) => b === null);
+    if (free < 0) { this.hud.toast('Your bag is full.'); return; }
+    p.obols -= price;
+    p.bag[free] = item;
+    this.buyback.splice(index, 1);
+    log('SHOP', `bought back ${item.name} for ${price}`);
+    this.hud.toast(`Bought back ${item.name}`, RARITY[item.rarity].color);
+    this.hud.refreshInventory();
+    this.saveProgress();
+  }
+
   // ---------------------------------------------------------------- pause
 
   setPaused(paused: boolean) {
@@ -1101,7 +1134,7 @@ export class GameScene extends Phaser.Scene {
     if (!p || this.noSave) return;
     writeSave({
       level: p.level, xp: p.xp, obols: p.obols, draughts: p.draughts,
-      equipped: p.equipped, bag: p.bag, shop: { stock: this.shopStock, level: this.shopLevel },
+      equipped: p.equipped, bag: p.bag, shop: { stock: this.shopStock, level: this.shopLevel, buyback: this.buyback, freeRestocks: this.freeRestocks },
     });
   }
 
@@ -1117,13 +1150,15 @@ export class GameScene extends Phaser.Scene {
       p.bag = [...data.bag, ...Array(Math.max(0, BAG_SIZE - data.bag.length)).fill(null)].slice(0, BAG_SIZE);
       this.shopStock = data.shop.stock;
       this.shopLevel = data.shop.level;
-      const all = [...Object.values(p.equipped), ...p.bag, ...this.shopStock].filter((i): i is Item => !!i);
+      this.buyback = data.shop.buyback ?? [];
+      this.freeRestocks = data.shop.freeRestocks ?? 0;
+      const all = [...Object.values(p.equipped), ...p.bag, ...this.shopStock, ...this.buyback].filter((i): i is Item => !!i);
       reserveUids(all);
       p.invalidate();
       p.health = p.stats.maxHealth;
       log('LOAD', `level ${p.level}, ${p.obols} obols, saved ${data.savedAt}`);
     }
-    if (!this.shopStock.length || this.shopLevel !== p.level) this.restockShop();
+    if (!this.shopStock.length) this.restockShop();
   }
 
   newGame() {

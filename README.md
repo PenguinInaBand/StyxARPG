@@ -29,7 +29,7 @@ Then open the address it prints, usually http://localhost:5173.
 | 4 | Javelin Volley (35 Valor) |
 | Space | Dodge roll |
 | Q | Drink a healing draught |
-| I | Inventory and the merchant. Double-click to equip, unequip or buy; right-click to salvage. |
+| I | Inventory and the merchant. Double-click to equip, unequip or buy; right-click to salvage. The merchant keeps your last 8 salvaged items to buy back, and each level up earns a free restock. |
 | P or Esc | Pause |
 
 ## Saving

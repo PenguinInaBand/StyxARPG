@@ -1,7 +1,7 @@
 import { RARITY, STATS, type Slot } from '../data/items';
 import { SKILLS, type SkillId } from '../data/skills';
 import type { GameScene } from '../game/GameScene';
-import { buyPrice, type Item, type SortMode } from '../game/items';
+import { buyPrice, salvageValue, type Item, type SortMode } from '../game/items';
 import { MAX_LEVEL, xpToNext } from '../game/player';
 
 const ICONS: Record<SkillId, string> = {
@@ -183,7 +183,7 @@ export class Hud {
     this.scene.shopStock.forEach((item, i) => {
       const wrap = document.createElement('div');
       wrap.className = 'ware';
-      const cell = this.cell(item ?? undefined, '', false, true);
+      const cell = this.cell(item ?? undefined, '', false, item ? buyPrice(item) : undefined);
       if (item) {
         const price = buyPrice(item);
         cell.addEventListener('dblclick', () => { this.scene.buy(i); this.hideTooltip(); });
@@ -197,11 +197,33 @@ export class Hud {
       }
       shop.appendChild(wrap);
     });
+    const back = $('buyback');
+    back.innerHTML = '';
+    this.scene.buyback.forEach((item, i) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'ware';
+      const price = salvageValue(item);
+      const cell = this.cell(item, '', false, price, 'buy back');
+      cell.addEventListener('dblclick', () => { this.scene.buyBack(i); this.hideTooltip(); });
+      wrap.append(cell, Object.assign(document.createElement('span'), {
+        className: `price${price > p.obols ? ' short' : ''}`, textContent: `${price}`,
+      }));
+      back.appendChild(wrap);
+    });
+    $('buybackEmpty').hidden = this.scene.buyback.length > 0;
     $('shopObols').textContent = `${p.obols}`;
-    const cost = this.scene.restockCost();
     const restock = $('restock') as HTMLButtonElement;
-    restock.textContent = `Restock now · ${cost} obols`;
-    restock.disabled = p.obols < cost;
+    const freeN = this.scene.freeRestocks;
+    if (freeN > 0) {
+      restock.textContent = `Restock · free${freeN > 1 ? ` (${freeN})` : ''}`;
+      restock.disabled = false;
+      restock.classList.add('free');
+    } else {
+      const cost = this.scene.restockCost();
+      restock.textContent = `Restock now · ${cost} obols`;
+      restock.disabled = p.obols < cost;
+      restock.classList.remove('free');
+    }
     const st = p.stats;
     const rows: [string, string][] = [
       ['Weapon damage', `${Math.round(st.weaponDamage)}`],
@@ -218,14 +240,14 @@ export class Hud {
     $('statList').innerHTML = rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
   }
 
-  private cell(item: Item | undefined, emptyLabel: string, showName = false, forSale = false) {
+  private cell(item: Item | undefined, emptyLabel: string, showName = false, price?: number, verb = 'buy') {
     const cell = document.createElement('div');
     cell.className = 'cell';
     if (item) {
       cell.dataset.rarity = item.rarity;
       cell.innerHTML = `<img src="${import.meta.env.BASE_URL}assets/items/${item.type}.svg" alt="${item.name}">`
         + (showName ? `<span class="iname" style="color:${RARITY[item.rarity].color}">${item.name}</span>` : '');
-      cell.addEventListener('mouseenter', (ev) => this.showTooltip(this.itemTooltip(item, forSale), ev));
+      cell.addEventListener('mouseenter', (ev) => this.showTooltip(this.itemTooltip(item, price, verb), ev));
       cell.addEventListener('mousemove', (ev) => this.moveTooltip(ev));
       cell.addEventListener('mouseleave', () => this.hideTooltip());
     } else if (emptyLabel) {
@@ -235,7 +257,7 @@ export class Hud {
     return cell;
   }
 
-  private itemTooltip(item: Item, forSale = false) {
+  private itemTooltip(item: Item, price?: number, verb = 'buy') {
     const p = this.scene.player;
     const r = RARITY[item.rarity];
     const lines = [
@@ -244,7 +266,7 @@ export class Hud {
     ];
     const equippedInSlot = item.slots.map((s) => p.equipped[s]).find((x) => x && x.uid !== item.uid);
     const isEquipped = Object.values(p.equipped).some((x) => x?.uid === item.uid);
-    const hint = forSale ? `Price ${buyPrice(item)} obols · Double-click to buy`
+    const hint = price !== undefined ? `Price ${price} obols · Double-click to ${verb}`
       : isEquipped ? 'Double-click to unequip' : 'Double-click to equip · Right-click to salvage';
     return `
       <div class="rarity-band" style="--rc:${r.color}">${r.label}</div>
