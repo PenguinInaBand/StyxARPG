@@ -25,8 +25,9 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 
 export class Hud {
   private scene!: GameScene;
-  private slots = new Map<SkillId, { el: HTMLElement; cd: HTMLElement }>();
+  private slots = new Map<SkillId, { el: HTMLElement; cd: HTMLElement; num: HTMLElement; wasCooling: boolean }>();
   private toastTimer = 0;
+  private lastBuffs = '';
 
   bind(scene: GameScene) {
     this.scene = scene;
@@ -35,12 +36,13 @@ export class Hud {
     for (const s of SKILLS) {
       const el = document.createElement('div');
       el.className = 'slot';
-      el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[s.id]}</svg><span class="cd"></span><span class="key">${s.slot}</span>`;
+      el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[s.id]}</svg><span class="cd"></span><span class="num"></span>`
+        + (s.cost ? `<span class="cost">${s.cost}</span>` : '') + `<span class="key">${s.slot}</span>`;
       el.addEventListener('mouseenter', (ev) => this.showTooltip(this.skillTooltip(s.id), ev as MouseEvent));
       el.addEventListener('mousemove', (ev) => this.moveTooltip(ev as MouseEvent));
       el.addEventListener('mouseleave', () => this.hideTooltip());
       bar.appendChild(el);
-      this.slots.set(s.id, { el, cd: el.querySelector('.cd') as HTMLElement });
+      this.slots.set(s.id, { el, cd: el.querySelector('.cd') as HTMLElement, num: el.querySelector('.num') as HTMLElement, wasCooling: false });
     }
     $('invBtn').addEventListener('click', () => this.toggleInventory());
     $('invClose').addEventListener('click', () => this.closePanels());
@@ -63,16 +65,26 @@ export class Hud {
     const toll = $('toll');
     toll.hidden = !p.hasUnique('ferrymanObol');
     toll.textContent = p.empoweredThrust ? 'Toll paid: next Thrust is a wave' : `Toll coins ${p.tollCoins} / 3`;
-    $('buffs').innerHTML = p.warcry > 0 ? `<span class="buff">War Cry · ${p.warcry.toFixed(1)}s</span>` : '';
+    const buffs = p.warcry > 0 ? `<span class="buff">War Cry · ${p.warcry.toFixed(1)}s</span>` : '';
+    if (buffs !== this.lastBuffs) { $('buffs').innerHTML = buffs; this.lastBuffs = buffs; }
 
     for (const s of SKILLS) {
       const ui = this.slots.get(s.id)!;
       const cd = p.cooldowns[s.id];
       const total = s.id === 'thrust' || s.id === 'sweep' || s.id === 'javelin' ? s.cooldown / (1 + st.attackSpeed) : s.cooldown * (1 - st.cdr);
-      const frac = cd > 0 ? cd / total : 0;
-      ui.cd.style.background = frac > 0 ? `conic-gradient(rgba(10,7,5,.78) 0 ${frac * 100}%, transparent ${frac * 100}%)` : 'none';
-      ui.cd.textContent = cd > 1 ? `${Math.ceil(cd)}` : '';
+      const frac = cd > 0 ? Math.min(1, cd / total) : 0;
+      // Short attack timers only get the sweep; real cooldowns also grey out the icon and count down.
+      const cooling = cd > 0 && total >= 1.5;
+      ui.cd.style.background = frac > 0 ? `conic-gradient(rgba(8,5,3,.82) 0 ${frac * 100}%, transparent ${frac * 100}%)` : 'none';
+      ui.num.textContent = cooling ? (cd < 3 ? cd.toFixed(1) : `${Math.ceil(cd)}`) : '';
+      ui.el.classList.toggle('cooling', cooling);
       ui.el.classList.toggle('nocost', s.cost > p.valor);
+      if (ui.wasCooling && !cooling) {
+        ui.el.classList.remove('ready');
+        void ui.el.offsetWidth;
+        ui.el.classList.add('ready');
+      }
+      ui.wasCooling = cooling;
     }
   }
 

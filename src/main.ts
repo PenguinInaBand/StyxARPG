@@ -2,6 +2,42 @@ import Phaser from 'phaser';
 import './style.css';
 import { GameScene } from './game/GameScene';
 import { Hud } from './ui/hud';
+import { currentLog, downloadLog, initLogger, log, previousCrash } from './logger';
+
+initLogger();
+
+// If something goes wrong, show it on screen with the log, so it can be sent to Claude.
+function showError(message: string, title = 'Something went wrong.') {
+  let box = document.getElementById('crash');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'crash';
+    box.innerHTML = `<b></b><span>Send the log to Claude. Copy it, or download it as a file.</span><pre></pre>
+      <div class="row"><button type="button" data-a="copy">Copy log</button><button type="button" data-a="dl">Download log</button><button type="button" data-a="x">Dismiss</button></div>`;
+    document.body.appendChild(box);
+    box.addEventListener('click', async (ev) => {
+      const a = (ev.target as HTMLElement).dataset.a;
+      const text = box!.dataset.log ?? currentLog();
+      if (a === 'copy') {
+        try { await navigator.clipboard.writeText(text); (ev.target as HTMLElement).textContent = 'Copied'; }
+        catch { const pre = box!.querySelector('pre')!; pre.textContent = text; getSelection()?.selectAllChildren(pre); }
+      } else if (a === 'dl') downloadLog(text);
+      else if (a === 'x') box!.remove();
+    });
+  }
+  box.querySelector('b')!.textContent = title;
+  box.querySelector('pre')!.textContent += message + '\n';
+  return box;
+}
+window.addEventListener('error', (e) => showError(`${e.message}\n${e.error?.stack ?? `${e.filename}:${e.lineno}`}`));
+window.addEventListener('unhandledrejection', (e) => showError(String(e.reason?.stack ?? e.reason)));
+window.addEventListener('styx-error', (e) => showError((e as CustomEvent<string>).detail));
+
+const crashed = previousCrash();
+if (crashed) {
+  const box = showError('Your last session ended without closing normally (a crash, freeze, or closed tab). Its log is saved.', 'Last session ended unexpectedly');
+  box.dataset.log = crashed;
+}
 
 const hud = new Hud();
 
@@ -11,6 +47,14 @@ const game = new Phaser.Game({
   backgroundColor: '#1b1410',
   scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' },
   render: { antialias: true },
+  callbacks: {
+    postBoot: (g) => {
+      g.canvas.addEventListener('webglcontextlost', () => {
+        log('ERROR', 'WebGL context lost');
+        showError('The browser lost the WebGL context (the graphics card reset or ran out of memory).');
+      });
+    },
+  },
   disableContextMenu: true,
 });
 
@@ -21,8 +65,11 @@ document.getElementById('start')!.addEventListener('click', () => {
   intro.hidden = true;
   const scene = game.scene.getScene('game') as GameScene;
   scene.started = true;
+  log('PLAY', 'entered the Underworld');
   document.getElementById('start')!.textContent = 'Back to the fight';
 });
 
 // Handy for debugging in the browser console during development.
 if (import.meta.env.DEV) (window as unknown as { styx: Phaser.Game }).styx = game;
+
+document.getElementById('logBtn')!.addEventListener('click', () => downloadLog(currentLog()));

@@ -10,38 +10,99 @@ function canvas(scene: Phaser.Scene, key: string, w: number, h: number) {
 }
 
 export function makeTextures(scene: Phaser.Scene) {
-  // Marble flagstones, 3 x 3 stones per tile with slight colour variation.
+  // Flagstones laid in uneven courses: rows of different heights, stones of different widths,
+  // each row offset from the last. The tile is large (1024 px) and wraps seamlessly.
   {
-    const S = 96;
-    const { tex, ctx } = canvas(scene, 'flags', S * 3, S * 3);
-    ctx.fillStyle = '#1f1813';
-    ctx.fillRect(0, 0, S * 3, S * 3);
-    const tones = ['#3b3129', '#41362d', '#372e26', '#3e342b', '#463a30'];
-    let seed = 7;
+    const S = 1024;
+    const { tex, ctx } = canvas(scene, 'flags', S, S);
+    let seed = 11;
     const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-    for (let i = 0; i < 3; i++) {
-      for (let j = 0; j < 3; j++) {
-        const x = i * S + 2, y = j * S + 2, w = S - 4, h = S - 4;
-        ctx.fillStyle = tones[Math.floor(rnd() * tones.length)];
-        ctx.fillRect(x, y, w, h);
-        const g = ctx.createLinearGradient(x, y, x + w, y + h);
-        g.addColorStop(0, 'rgba(120,100,80,0.18)');
-        g.addColorStop(1, 'rgba(10,6,4,0.28)');
+    ctx.fillStyle = '#1c1511';
+    ctx.fillRect(0, 0, S, S);
+    const tones = ['#3b3129', '#41362d', '#372e26', '#3e342b', '#463a30', '#342b24', '#4a3e33'];
+    const rows: number[] = [];
+    let total = 0;
+    while (total < S) { const h = 54 + Math.floor(rnd() * 56); rows.push(h); total += h; }
+    rows[rows.length - 1] -= total - S;
+    let y = 0;
+    for (const h of rows) {
+      let x = -Math.floor(rnd() * 140);
+      while (x < S) {
+        const w = Math.min(70 + Math.floor(rnd() * 120), S - x + 200);
+        // Some stones are split into two smaller ones, so the joints between rows don't run in straight lines.
+        const split = rnd() < 0.35 && h > 64 ? Math.floor(h * (0.35 + rnd() * 0.3)) : 0;
+        const split2 = rnd() < 0.3 && w > 110 ? Math.floor(w * (0.4 + rnd() * 0.2)) : 0;
+        for (const dx of [0, S, -S]) {
+          if (split) { stone(x + dx, y, w, split); stone(x + dx, y + split, w, h - split); }
+          else if (split2) { stone(x + dx, y, split2, h); stone(x + dx + split2, y, w - split2, h); }
+          else stone(x + dx, y, w, h);
+        }
+        x += w;
+      }
+      y += h;
+    }
+    function stone(x: number, y: number, w: number, h: number) {
+      if (x > S || x + w < 0) return;
+      const j = () => (rnd() - 0.5) * 5;
+      const g = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(x + g + j(), y + g + j());
+      ctx.lineTo(x + w - g + j(), y + g + j());
+      ctx.lineTo(x + w - g + j(), y + h - g + j());
+      ctx.lineTo(x + g + j(), y + h - g + j());
+      ctx.closePath();
+      ctx.fillStyle = tones[Math.floor(rnd() * tones.length)];
+      ctx.fill();
+      const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+      grad.addColorStop(0, 'rgba(150,125,100,0.16)');
+      grad.addColorStop(0.5, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, 'rgba(8,5,3,0.3)');
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      for (let k = 0; k < (w * h) / 120; k++) {
+        ctx.fillStyle = rnd() < 0.55 ? 'rgba(0,0,0,0.13)' : 'rgba(255,240,220,0.05)';
+        ctx.fillRect(x + rnd() * w, y + rnd() * h, 1 + rnd() * 2.5, 1 + rnd() * 2.5);
+      }
+      if (rnd() < 0.3) {
+        ctx.strokeStyle = 'rgba(12,8,5,0.5)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        let cx = x + rnd() * w, cy = y + rnd() * h;
+        ctx.moveTo(cx, cy);
+        for (let s2 = 0; s2 < 5; s2++) { cx += (rnd() - 0.5) * 36; cy += (rnd() - 0.5) * 24; ctx.lineTo(cx, cy); }
+        ctx.stroke();
+      }
+      if (rnd() < 0.12) {
+        // a worn, darker patch
+        const r = 10 + rnd() * 30;
+        const px = x + rnd() * w, py = y + rnd() * h;
+        const wg = ctx.createRadialGradient(px, py, 0, px, py, r);
+        wg.addColorStop(0, 'rgba(10,6,4,0.35)'); wg.addColorStop(1, 'rgba(10,6,4,0)');
+        ctx.fillStyle = wg;
+        ctx.fillRect(px - r, py - r, r * 2, r * 2);
+      }
+      ctx.restore();
+    }
+    tex.refresh();
+  }
+
+  // Large soft patches of light and shadow, tiled at a different size from the stones so the floor never looks repeated.
+  {
+    const S = 512;
+    const { tex, ctx } = canvas(scene, 'stains', S, S);
+    let seed = 5;
+    const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+    for (let i = 0; i < 46; i++) {
+      const x = rnd() * S, y = rnd() * S, r = 30 + rnd() * 110;
+      const dark = rnd() < 0.65;
+      for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) {
+        const g = ctx.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+        g.addColorStop(0, dark ? 'rgba(8,5,3,0.22)' : 'rgba(255,225,180,0.05)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = g;
-        ctx.fillRect(x, y, w, h);
-        for (let k = 0; k < 40; k++) {
-          ctx.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,240,220,0.05)';
-          ctx.fillRect(x + rnd() * w, y + rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2);
-        }
-        if (rnd() < 0.35) {
-          ctx.strokeStyle = 'rgba(15,10,6,0.45)';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          let cx = x + rnd() * w, cy = y + rnd() * h;
-          ctx.moveTo(cx, cy);
-          for (let s = 0; s < 4; s++) { cx += (rnd() - 0.5) * 30; cy += (rnd() - 0.5) * 30; ctx.lineTo(cx, cy); }
-          ctx.stroke();
-        }
+        ctx.fillRect(x + dx - r, y + dy - r, r * 2, r * 2);
       }
     }
     tex.refresh();
