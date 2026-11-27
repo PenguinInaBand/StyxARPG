@@ -31,6 +31,8 @@ export interface Dash {
 }
 
 export const xpToNext = (level: number) => Math.round(40 * Math.pow(level, 1.6));
+/** Extra experience in the first levels so the early game moves quickly: x2.5 at level 1, easing to x1 at level 7. */
+export const earlyXpBonus = (level: number) => Math.max(1, 2.5 - (level - 1) * 0.25);
 
 export class Player {
   container: Phaser.GameObjects.Container;

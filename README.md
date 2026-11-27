@@ -29,7 +29,12 @@ Then open the address it prints, usually http://localhost:5173.
 | 4 | Javelin Volley (35 Valor) |
 | Space | Dodge roll |
 | Q | Drink a healing draught |
-| I | Inventory. Click to equip, right-click to salvage. |
+| I | Inventory and the merchant. Double-click to equip, unequip or buy; right-click to salvage. |
+| P or Esc | Pause |
+
+## Saving
+
+Progress saves automatically in your browser every 10 seconds, and whenever you level up, change gear, buy something or pause. It survives closing the tab. Clearing your browser's site data, or playing in a different browser, starts fresh. To start over on purpose, choose **Start a new game** on the title screen.
 
 ## If the game crashes
 

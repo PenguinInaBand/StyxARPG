@@ -4,8 +4,9 @@ import { ENEMIES, PACKS, type EnemyDef, type EnemyId } from '../data/enemies';
 import { RARITY, type Slot } from '../data/items';
 import { SKILL_BY_ID, type SkillId } from '../data/skills';
 import type { Hud } from '../ui/hud';
-import { generateItem, salvageValue, type Item } from './items';
-import { BAG_SIZE, MAX_DRAUGHTS, MAX_LEVEL, Player, xpToNext } from './player';
+import { buyPrice, generateItem, reserveUids, salvageValue, sortItems, type Item, type SortMode } from './items';
+import { clearSave, loadSave, writeSave } from './save';
+import { BAG_SIZE, MAX_DRAUGHTS, MAX_LEVEL, Player, earlyXpBonus, xpToNext } from './player';
 import { makeTextures } from './textures';
 import { log } from '../logger';
 
@@ -14,6 +15,7 @@ export const WORLD_H = 1800;
 export const BANK_Y = 290;
 const PLAYER_SPAWN = { x: 1300, y: 1450 };
 const PACKS_ALIVE = 7;
+export const SHOP_SIZE = 8;
 /** How far the camera is zoomed in. Art is loaded at 2x, so it stays sharp up to about 2. */
 export const CAMERA_ZOOM = 1.35;
 
@@ -79,6 +81,9 @@ export class GameScene extends Phaser.Scene {
   fx!: Phaser.GameObjects.Graphics;
   hud!: Hud;
   started = false;
+  paused = false;
+  shopStock: (Item | null)[] = [];
+  shopLevel = 0;
 
   private vignette!: Phaser.GameObjects.Image;
   private grain!: Phaser.GameObjects.TileSprite;
@@ -125,6 +130,9 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.player = new Player(this, PLAYER_SPAWN.x, PLAYER_SPAWN.y);
+    this.loadProgress();
+    this.time.addEvent({ delay: 10000, loop: true, callback: () => this.saveProgress() });
+    window.addEventListener('pagehide', () => this.saveProgress());
     this.cameras.main.startFollow(this.player.container, true, 0.12, 0.12);
     this.cameras.main.setZoom(CAMERA_ZOOM);
     this.fx = this.add.graphics().setDepth(DEPTH.fx);
@@ -190,10 +198,9 @@ export class GameScene extends Phaser.Scene {
     kb.on('keydown-SPACE', () => this.dodge());
     kb.on('keydown-Q', () => this.drinkDraught());
     kb.on('keydown-I', () => this.hud.toggleInventory());
-    kb.on('keydown-ESC', () => this.hud.closePanels());
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (!this.started || this.player.dead) return;
+      if (!this.started || this.paused || this.player.dead) return;
       const w = this.worldPointer();
       if (p.rightButtonDown()) {
         this.rightHeld = true;
@@ -237,7 +244,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private castAtPointer(id: SkillId) {
-    if (!this.started || this.player.dead) return;
+    if (!this.started || this.paused || this.player.dead) return;
     this.castSkill(id, this.aimAngle());
   }
 
@@ -263,7 +270,7 @@ export class GameScene extends Phaser.Scene {
 
   private tick(_time: number, deltaMs: number) {
     if (deltaMs > 250) log('SLOW', `frame took ${Math.round(deltaMs)}ms`);
-    if (!this.started) return;
+    if (!this.started || this.paused) return;
     const dt = Math.min(deltaMs / 1000, 0.05);
     this.statTimer -= dt;
     if (this.statTimer <= 0) { this.statTimer = 5; this.logState(); }
@@ -496,7 +503,7 @@ export class GameScene extends Phaser.Scene {
 
   private dodge() {
     const p = this.player;
-    if (!this.started || p.dead || p.dash || p.cooldowns.dodge > 0) return;
+    if (!this.started || this.paused || p.dead || p.dash || p.cooldowns.dodge > 0) return;
     let vx = 0, vy = 0;
     if (this.keys.A.isDown) vx -= 1;
     if (this.keys.D.isDown) vx += 1;
@@ -516,7 +523,7 @@ export class GameScene extends Phaser.Scene {
 
   private drinkDraught() {
     const p = this.player;
-    if (!this.started || p.dead || p.draughts <= 0 || p.health >= p.stats.maxHealth) return;
+    if (!this.started || this.paused || p.dead || p.draughts <= 0 || p.health >= p.stats.maxHealth) return;
     p.draughts--;
     const heal = Math.round(p.stats.maxHealth * 0.45);
     p.health = Math.min(p.stats.maxHealth, p.health + heal);
@@ -650,6 +657,8 @@ export class GameScene extends Phaser.Scene {
   private gainXp(n: number) {
     const p = this.player;
     if (p.level >= MAX_LEVEL) return;
+    const startLevel = p.level;
+    n = Math.round(n * earlyXpBonus(p.level));
     p.xp += n;
     while (p.level < MAX_LEVEL && p.xp >= xpToNext(p.level)) {
       p.xp -= xpToNext(p.level);
@@ -659,10 +668,12 @@ export class GameScene extends Phaser.Scene {
       this.floatText(p.x, p.y - 70, `Level ${p.level}`, '#f0d189', 30);
       const ring = this.add.circle(p.x, p.y, 10).setStrokeStyle(3, GOLD, 1).setDepth(DEPTH.fx);
       this.tweens.add({ targets: ring, radius: 120, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
-      this.hud.toast(`You reached level ${p.level}`);
+      this.hud.toast(`You reached level ${p.level}. The merchant has new stock.`);
+      this.restockShop();
       log('LEVEL', `${p.level}`);
     }
     if (p.level >= MAX_LEVEL) p.xp = 0;
+    if (p.level !== startLevel) this.saveProgress();
   }
 
   private playerDied() {
@@ -675,6 +686,7 @@ export class GameScene extends Phaser.Scene {
     const lost = Math.floor(p.obols * 0.1);
     p.obols -= lost;
     this.hud.showDeath(lost);
+    this.saveProgress();
   }
 
   respawn() {
@@ -900,17 +912,34 @@ export class GameScene extends Phaser.Scene {
     const extra: Phaser.GameObjects.GameObject[] = [];
     let sprite: Phaser.GameObjects.Image;
     if (kind === 'item' && item) {
-      const color = Phaser.Display.Color.HexStringToColor(RARITY[item.rarity].color).color;
+      const hex = RARITY[item.rarity].color;
+      const color = Phaser.Display.Color.HexStringToColor(hex).color;
+      const rank = RARITY[item.rarity].rank;
+      const glowSize = [34, 72, 104, 136][rank];
       const glow = this.add.image(x, y, 'glow').setTint(color).setDepth(DEPTH.loot).setBlendMode(Phaser.BlendModes.ADD)
-        .setDisplaySize(item.rarity === 'common' ? 30 : 60, item.rarity === 'common' ? 30 : 60).setAlpha(0.7);
-      sprite = this.add.image(x, y, 'gem').setTint(color).setDepth(DEPTH.loot);
-      const label = this.add.text(x, y - 18, item.name, {
-        fontFamily: '"Cormorant Garamond", Georgia, serif', fontStyle: '600', fontSize: '17px', color: RARITY[item.rarity].color,
-        backgroundColor: 'rgba(20,14,10,0.82)', padding: { x: 6, y: 2 }, resolution: 2,
+        .setDisplaySize(glowSize, glowSize * 0.75).setAlpha(rank === 0 ? 0.5 : 0.85);
+      extra.push(glow);
+      if (rank >= 2) {
+        // Heroic and unique items send up a beam of light you can spot from across the shore.
+        const beam = this.add.image(x, y + 4, 'beam').setOrigin(0.5, 1).setTint(color).setDepth(DEPTH.loot)
+          .setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(rank === 3 ? 30 : 22, rank === 3 ? 260 : 180).setAlpha(0.9);
+        extra.push(beam);
+        this.tweens.add({ targets: [glow, beam], alpha: 0.45, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+        const ring = this.add.circle(x, y, 12).setStrokeStyle(3, color, 1).setDepth(DEPTH.fx);
+        this.tweens.add({ targets: ring, radius: 110, alpha: 0, duration: 650, onComplete: () => ring.destroy() });
+        this.hud.toast(`${RARITY[item.rarity].label} item: ${item.name}`, hex);
+      }
+      sprite = this.add.image(x, y, 'gem').setTint(color).setDepth(DEPTH.loot).setScale(1 + rank * 0.2);
+      const label = this.add.text(x, y - 20, item.name, {
+        fontFamily: '"Cormorant Garamond", Georgia, serif', fontStyle: rank >= 2 ? '700' : '600',
+        fontSize: `${[15, 17, 19, 21][rank]}px`, color: hex,
+        backgroundColor: 'rgba(16,11,8,0.9)', padding: { x: 7, y: 2 }, resolution: 2,
       }).setOrigin(0.5, 1).setDepth(DEPTH.text - 1);
-      extra.push(glow, label);
-      if (item.rarity === 'unique' || item.rarity === 'heroic') {
-        this.tweens.add({ targets: glow, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
+      extra.push(label);
+      if (rank >= 1) {
+        const frame = this.add.rectangle(x, y - 20 - label.height / 2, label.width + 2, label.height + 2)
+          .setStrokeStyle(rank >= 2 ? 2 : 1, color, 1).setDepth(DEPTH.text - 1);
+        extra.push(frame);
       }
     } else {
       sprite = this.add.image(x, y, kind === 'draught' ? 'draught' : kind).setDepth(DEPTH.loot);
@@ -992,6 +1021,7 @@ export class GameScene extends Phaser.Scene {
     p.bag[index] = null;
     this.hud.toast(`Salvaged ${item.name} for ${v} obols`);
     this.hud.refreshInventory();
+    this.saveProgress();
   }
 
   private afterGearChange() {
@@ -1002,9 +1032,105 @@ export class GameScene extends Phaser.Scene {
     p.health = Math.min(p.stats.maxHealth, Math.max(1, ratio * p.stats.maxHealth));
     if (!p.hasUnique('ferrymanObol')) { p.tollCoins = 0; p.empoweredThrust = false; }
     this.hud.refreshInventory();
+    this.saveProgress();
   }
 
   get bagSize() { return BAG_SIZE; }
+
+  sortBag(mode: SortMode) {
+    const p = this.player;
+    const items = sortItems(p.bag.filter((i): i is Item => !!i), mode);
+    p.bag = [...items, ...Array(BAG_SIZE - items.length).fill(null)];
+    this.hud.refreshInventory();
+  }
+
+  // ---------------------------------------------------------------- shop
+
+  restockShop() {
+    const lvl = this.player.level;
+    this.shopStock = Array.from({ length: SHOP_SIZE }, () => generateItem(lvl, 0.8));
+    this.shopLevel = lvl;
+    this.hud.refreshInventory();
+  }
+
+  restockCost() { return 20 + this.player.level * 15; }
+
+  paidRestock() {
+    const p = this.player;
+    const cost = this.restockCost();
+    if (p.obols < cost) { this.hud.toast(`Restocking costs ${cost} obols.`); return; }
+    p.obols -= cost;
+    log('SHOP', `restocked for ${cost}`);
+    this.restockShop();
+    this.saveProgress();
+  }
+
+  buy(index: number) {
+    const p = this.player;
+    const item = this.shopStock[index];
+    if (!item) return;
+    const price = buyPrice(item);
+    if (p.obols < price) { this.hud.toast(`You need ${price - p.obols} more obols.`); return; }
+    const free = p.bag.findIndex((b) => b === null);
+    if (free < 0) { this.hud.toast('Your bag is full.'); return; }
+    p.obols -= price;
+    p.bag[free] = item;
+    this.shopStock[index] = null;
+    log('SHOP', `bought ${item.rarity} ${item.name} for ${price}`);
+    this.hud.toast(`Bought ${item.name}`, RARITY[item.rarity].color);
+    this.hud.refreshInventory();
+    this.saveProgress();
+  }
+
+  // ---------------------------------------------------------------- pause
+
+  setPaused(paused: boolean) {
+    if (this.paused === paused) return;
+    this.paused = paused;
+    this.leftHeld = this.rightHeld = false;
+    if (paused) { this.tweens.pauseAll(); this.time.paused = true; this.saveProgress(); }
+    else { this.tweens.resumeAll(); this.time.paused = false; }
+  }
+
+  // ---------------------------------------------------------------- saving
+
+  private noSave = false;
+
+  saveProgress() {
+    const p = this.player;
+    if (!p || this.noSave) return;
+    writeSave({
+      level: p.level, xp: p.xp, obols: p.obols, draughts: p.draughts,
+      equipped: p.equipped, bag: p.bag, shop: { stock: this.shopStock, level: this.shopLevel },
+    });
+  }
+
+  private loadProgress() {
+    const data = loadSave();
+    const p = this.player;
+    if (data) {
+      p.level = data.level;
+      p.xp = data.xp;
+      p.obols = data.obols;
+      p.draughts = data.draughts;
+      p.equipped = data.equipped;
+      p.bag = [...data.bag, ...Array(Math.max(0, BAG_SIZE - data.bag.length)).fill(null)].slice(0, BAG_SIZE);
+      this.shopStock = data.shop.stock;
+      this.shopLevel = data.shop.level;
+      const all = [...Object.values(p.equipped), ...p.bag, ...this.shopStock].filter((i): i is Item => !!i);
+      reserveUids(all);
+      p.invalidate();
+      p.health = p.stats.maxHealth;
+      log('LOAD', `level ${p.level}, ${p.obols} obols, saved ${data.savedAt}`);
+    }
+    if (!this.shopStock.length || this.shopLevel !== p.level) this.restockShop();
+  }
+
+  newGame() {
+    this.noSave = true;
+    clearSave();
+    location.reload();
+  }
 
   // ---------------------------------------------------------------- drawing
 
