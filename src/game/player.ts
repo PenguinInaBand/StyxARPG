@@ -84,6 +84,9 @@ export class Player {
   aegisHp = 0;
   aegisT = 0;
   aegisTick = 0;
+  // Psychopomp effects.
+  /** Shroud of Asphodel: overhealing kept as a ward. */
+  drainWard = 0;
   facing = -Math.PI / 2;
   lockFacing = 0;
   dash: Dash | null = null;
@@ -136,20 +139,21 @@ export class Player {
     const lv = this.level - 1;
     const r = (id: PassiveId) => this.rank(id);
     const ci = this.info;
-    // Hoplite and Oracle passives that give the same stat are added together; a hero only ever has one class's.
+    // Passives from different classes that give the same stat are added together; a hero only ever has one class's.
     this.cached = {
-      weaponDamage: (g('damage') + unarmed + lv * 1.3) * (1 + g('damagePct') + 0.05 * (r('rage') + r('sunlit')) + 0.06 * this.tollCoins),
-      crit: Math.min(0.75, 0.05 + g('crit') + 0.03 * (r('keenPoint') + r('charged'))),
+      weaponDamage: (g('damage') + unarmed + lv * 1.3) * (1 + g('damagePct') + 0.05 * (r('rage') + r('sunlit') + r('paleHarvest')) + 0.06 * this.tollCoins),
+      crit: Math.min(0.75, 0.05 + g('crit') + 0.03 * (r('keenPoint') + r('charged') + r('deepCurrent'))),
       critDmg: Math.max(0.2, 0.5 + g('critDmg') + 0.15 * (r('precision') + r('thunderous')) - 0.3 * r('foretold')),
       attackSpeed: g('attackSpeed') + 0.05 * (r('measured') + r('quickened')),
-      armor: g('armor') + lv * ci.armorPerLevel + 10 * (r('bronzeSkin') + r('warded')),
-      maxHealth: Math.round((ci.baseHealth + lv * ci.healthPerLevel + g('maxHealth')) * (1 + 0.06 * (r('unbroken') + r('radiance')))),
+      armor: g('armor') + lv * ci.armorPerLevel + 10 * (r('bronzeSkin') + r('warded') + r('greyRoots')),
+      maxHealth: Math.round((ci.baseHealth + lv * ci.healthPerLevel + g('maxHealth')) * (1 + 0.06 * (r('unbroken') + r('radiance') + r('deathless')))),
       block: Math.min(0.6, (this.cls === 'hoplite' ? 0.04 : 0) + g('block') + 0.04 * r('drill') + 0.1 * r('wallOfSparta')),
-      moveSpeed: 210 * (1 + g('moveSpeed') + 0.05 * (r('spearDancer') + r('heliotrope'))),
+      moveSpeed: 210 * (1 + g('moveSpeed') + 0.05 * (r('spearDancer') + r('heliotrope') + r('asphodelStride'))),
       valorPerHit: this.cls === 'hoplite'
         ? 8 + g('valorPerHit') + 2 * r('hunger') + (this.upgrade('thrust') === 1 ? 4 : 0)
+        : this.cls === 'psychopomp' ? 2 + g('valorPerHit') + r('riverWisdom')
         : 3 + g('valorPerHit'),
-      cdr: Math.min(0.5, g('cdr') + 0.06 * (r('trance') + r('galvanic'))),
+      cdr: Math.min(0.5, g('cdr') + 0.06 * (r('trance') + r('galvanic') + r('lethe'))),
     };
     return this.cached;
   }

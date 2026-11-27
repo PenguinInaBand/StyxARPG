@@ -141,6 +141,8 @@ export function makeTextures(scene: Phaser.Scene) {
   radial(scene, 'soulfire', 40, [[0, 'rgba(230,255,246,1)'], [0.3, 'rgba(124,196,174,0.9)'], [1, 'rgba(124,196,174,0)']]);
   // Oracle magic: sunlight is warm gold, lightning is cold white-blue.
   radial(scene, 'sunbolt', 36, [[0, 'rgba(255,252,235,1)'], [0.3, 'rgba(255,210,122,0.95)'], [0.65, 'rgba(255,160,60,0.4)'], [1, 'rgba(255,140,40,0)']]);
+  // Psychopomp: black river water with a pale rim.
+  radial(scene, 'styxbolt', 34, [[0, 'rgba(230,255,246,0.95)'], [0.25, 'rgba(124,196,174,0.9)'], [0.6, 'rgba(20,48,42,0.75)'], [1, 'rgba(10,24,21,0)']]);
   radial(scene, 'spark', 22, [[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(190,225,255,0.9)'], [1, 'rgba(120,170,255,0)']]);
 
   // Javelin, facing up.

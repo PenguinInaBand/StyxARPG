@@ -2,14 +2,15 @@
 
 A top-down action RPG set on the shores of the river Styx, styled like a Renaissance painting. It runs in the browser.
 
-This is the **playable core**: two classes (the Hoplite and the Oracle), each with a full skill tree, three enemy types, loot with random stats, three unique items, an inventory and a merchant. The design doc covers the full plan: four classes, the Charon boss and more.
+This is the **playable core**: three classes (the Hoplite, the Oracle and the Psychopomp), each with a full skill tree, three enemy types plus elites, loot with random stats, unique items, an inventory and a merchant. The design doc covers the full plan: four classes, the Charon boss and more.
 
 ## Classes
 
-Pick a class on the title screen. Each class has its own save, so you can keep a Hoplite and an Oracle side by side.
+Pick a class on the title screen. Each class has its own save, so you can keep a Hoplite, an Oracle and a Psychopomp side by side.
 
 - **Hoplite:** spear and shield. Builds Valor by landing hits. Branches: Phalanx, Dory, Fury of Ares.
 - **Oracle:** fights from range. Insight refills on its own. Branches: Sunfire (burning light), Storm (lightning) and Fate (marks, threads and slowed time).
+- **Psychopomp:** a guide of the dead. Souls come from hits and kills (and trickle in slowly). Branches: Shades (summons that fight for you and draw enemies off you), Styx (curses that stack up to 5 and drown enemies over time) and Asphodel (draining life to heal).
 
 ## Skill trees
 

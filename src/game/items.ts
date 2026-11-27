@@ -105,7 +105,7 @@ export function salvageValue(item: Item): number {
 }
 
 /** A plain starting kit so the hero has a weapon and off hand from the first second. */
-export function starterItem(type: 'spear' | 'shield' | 'staff' | 'censer'): Item {
+export function starterItem(type: ItemType): Item {
   const base = BASES.find((b) => b.type === type)!;
   return { uid: nextUid++, name: base.name, type, rarity: 'common', level: 1, slots: base.slots, implicit: { ...base.implicit }, affixes: [] };
 }

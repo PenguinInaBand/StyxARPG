@@ -13,7 +13,12 @@ export type PassiveId =
   | 'sunlit' | 'kindling' | 'longDay' | 'pyre' | 'radiance' | 'heliotrope'
   | 'charged' | 'quickened' | 'conduction' | 'staticField' | 'thunderous' | 'galvanic'
   | 'warded' | 'readSigns' | 'fatedHour' | 'seersCalm' | 'manyThreads' | 'wideSight'
-  | 'midday' | 'eyeOfStorm' | 'foretold';
+  | 'midday' | 'eyeOfStorm' | 'foretold'
+  // Psychopomp
+  | 'gravewarden' | 'coldHands' | 'pallbearer' | 'soulBond' | 'chorus' | 'deathless'
+  | 'blackWater' | 'riverWisdom' | 'deepCurrent' | 'undertowP' | 'coldDepths' | 'lethe'
+  | 'paleHarvest' | 'greyRoots' | 'deathsDoor' | 'witheringTouch' | 'quietEnd' | 'asphodelStride'
+  | 'legion' | 'unbreakableOath' | 'tollTaker';
 
 export type NodeId = SkillId | PassiveId;
 
@@ -42,6 +47,9 @@ export const BRANCHES: { id: BranchId; cls: ClassId; focus: string }[] = [
   { id: 'Sunfire', cls: 'oracle', focus: "Apollo's light and burning" },
   { id: 'Storm', cls: 'oracle', focus: "Zeus's lightning and chains" },
   { id: 'Fate', cls: 'oracle', focus: 'Curses, foresight and time' },
+  { id: 'Shades', cls: 'psychopomp', focus: 'Summoned dead' },
+  { id: 'Styx', cls: 'psychopomp', focus: 'River curses and damage over time' },
+  { id: 'Asphodel', cls: 'psychopomp', focus: 'Draining life' },
 ];
 
 const per = (n: number, unit = '%') => (r: number) => `${Math.round(n * Math.max(r, 1) * 10) / 10}${unit}`;
@@ -118,9 +126,46 @@ const ORACLE_PASSIVES: Omit<PassiveDef, 'cls'>[] = [
   },
 ];
 
+const PSYCHOPOMP_PASSIVES: Omit<PassiveDef, 'cls'>[] = [
+  // Shades
+  { id: 'gravewarden', name: 'Gravewarden', branch: 'Shades', tier: 1, maxRank: 2, text: (r) => `Keep ${per(1, '')(r)} more shade${r > 1 ? 's' : ''} at once.` },
+  { id: 'coldHands', name: 'Cold Hands', branch: 'Shades', tier: 1, maxRank: 3, text: (r) => `Your summons deal ${per(15)(r)} more damage.` },
+  { id: 'pallbearer', name: 'Pallbearer', branch: 'Shades', tier: 2, maxRank: 3, text: (r) => `Your summons have ${per(25)(r)} more health.` },
+  { id: 'soulBond', name: 'Soul Bond', branch: 'Shades', tier: 2, maxRank: 2, text: (r) => `When a summon strikes, you gain ${per(1, '')(r)} Soul${r > 1 ? 's' : ''}.` },
+  { id: 'chorus', name: 'Chorus of the Dead', branch: 'Shades', tier: 3, maxRank: 2, text: (r) => `You deal ${per(3)(r)} more damage for each summon you have.` },
+  { id: 'deathless', name: 'Deathless', branch: 'Shades', tier: 3, maxRank: 3, text: (r) => `+${per(6)(r)} maximum health.` },
+  {
+    id: 'legion', name: 'Legion', branch: 'Shades', tier: 4, maxRank: 1, keystone: true,
+    text: () => 'No limit on shades, and Raise Shade has no cooldown, but every shade fades after 12 seconds whatever its upgrade.',
+  },
+  // Styx
+  { id: 'blackWater', name: 'Black Water', branch: 'Styx', tier: 1, maxRank: 3, text: (r) => `Curses drown for ${per(15)(r)} more damage.` },
+  { id: 'riverWisdom', name: 'River Wisdom', branch: 'Styx', tier: 1, maxRank: 3, text: (r) => `Hits give ${per(1, '')(r)} more Soul${r > 1 ? 's' : ''}.` },
+  { id: 'deepCurrent', name: 'Deep Current', branch: 'Styx', tier: 2, maxRank: 3, text: (r) => `+${per(3)(r)} critical chance.` },
+  { id: 'undertowP', name: 'Heavy Water', branch: 'Styx', tier: 2, maxRank: 2, text: (r) => `Cursed enemies move ${per(10)(r)} slower.` },
+  { id: 'coldDepths', name: 'Cold Depths', branch: 'Styx', tier: 3, maxRank: 3, text: (r) => `Deal ${per(4)(r)} more damage to an enemy for each curse on it.` },
+  { id: 'lethe', name: 'Waters of Lethe', branch: 'Styx', tier: 3, maxRank: 2, text: (r) => `${per(6)(r)} shorter cooldowns.` },
+  {
+    id: 'unbreakableOath', name: 'Unbreakable Oath', branch: 'Styx', tier: 4, maxRank: 1, keystone: true,
+    text: () => 'When a cursed enemy dies, its curses pass to the two enemies nearest it, but every skill costs twice as many Souls.',
+  },
+  // Asphodel
+  { id: 'paleHarvest', name: 'Pale Harvest', branch: 'Asphodel', tier: 1, maxRank: 3, text: (r) => `+${per(5)(r)} damage.` },
+  { id: 'greyRoots', name: 'Grey Roots', branch: 'Asphodel', tier: 1, maxRank: 3, text: (r) => `+${per(10, '')(r)} armour.` },
+  { id: 'deathsDoor', name: "Death's Door", branch: 'Asphodel', tier: 2, maxRank: 3, text: (r) => `Draining heals you ${per(20)(r)} more.` },
+  { id: 'witheringTouch', name: 'Withering Touch', branch: 'Asphodel', tier: 2, maxRank: 2, text: (r) => `Deal ${per(8)(r)} more damage to enemies below half health.` },
+  { id: 'quietEnd', name: 'Quiet End', branch: 'Asphodel', tier: 3, maxRank: 3, text: (r) => `Take ${per(5)(r)} less damage.` },
+  { id: 'asphodelStride', name: 'Asphodel Stride', branch: 'Asphodel', tier: 3, maxRank: 2, text: (r) => `+${per(5)(r)} movement speed.` },
+  {
+    id: 'tollTaker', name: 'Toll Taker', branch: 'Asphodel', tier: 4, maxRank: 1, keystone: true,
+    text: () => "Draining heals you twice as much, but you can't drink draughts and your health no longer refills on its own.",
+  },
+];
+
 export const PASSIVES: PassiveDef[] = [
   ...HOPLITE_PASSIVES.map((p) => ({ ...p, cls: 'hoplite' as const })),
   ...ORACLE_PASSIVES.map((p) => ({ ...p, cls: 'oracle' as const })),
+  ...PSYCHOPOMP_PASSIVES.map((p) => ({ ...p, cls: 'psychopomp' as const })),
 ];
 
 export const PASSIVE_BY_ID = Object.fromEntries(PASSIVES.map((p) => [p.id, p])) as Record<PassiveId, PassiveDef>;
