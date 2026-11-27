@@ -18,6 +18,7 @@
     </div>
     <div class="topright">
       <span class="coin" aria-hidden="true"></span><b id="obols">0</b><span class="muted">obols</span>
+      <button id="treeBtn" type="button">Skills <kbd>K</kbd><span id="treePoints" class="badge" hidden>0</span></button>
       <button id="invBtn" type="button">Inventory <kbd>I</kbd></button>
       <button id="pauseBtn" type="button" aria-label="Pause">Pause <kbd>P</kbd></button>
       <button id="helpBtn" type="button" aria-label="Controls">?</button>
@@ -59,16 +60,29 @@
               <button type="button" data-sort="rarity">Rarity</button><button type="button" data-sort="slot">Slot</button><button type="button" data-sort="level">Level</button>
             </div>
             <div id="bag" class="bag-grid"></div>
-            <p class="hint">Double-click an item to equip it, or an equipped item to take it off. Right-click to salvage for obols.</p>
+            <p class="hint">Double-click an item to equip it, or an equipped item to take it off. Right-click to salvage for obols; the merchant keeps your last 8 for buyback.</p>
           </div>
           <div id="shopView" hidden>
-            <p class="hint">Hermes sells fresh wares each time you level up. Double-click an item to buy it.</p>
+            <p class="hint">Double-click an item to buy it. Each level you gain earns one free restock.</p>
             <div id="shop" class="shop-grid"></div>
             <div class="shopbar"><span class="purse"><span class="coin" aria-hidden="true"></span><b id="shopObols">0</b> obols</span>
               <button type="button" id="restock">Restock</button></div>
+            <h3 class="subhead">Buy back</h3>
+            <div id="buyback" class="shop-grid"></div>
+            <p id="buybackEmpty" class="hint">Items you salvage appear here, so you can buy them back for what you got.</p>
           </div>
         </div>
       </div>
+    </section>
+
+    <section id="tree" class="panel treepanel" hidden aria-label="Skill tree">
+      <header>
+        <div><h2>Skill tree</h2><span class="sub"><b id="treeFree">0</b> points to spend · <span id="treeSpent">0</span> spent · 2 more each level</span></div>
+        <div class="hbtns"><button id="treeReset" type="button">Reset tree</button><button id="treeClose" type="button" aria-label="Close">×</button></div>
+      </header>
+      <div class="barrow"><span class="lbl">Skill bar</span><div id="treeBar"></div>
+        <p class="hint">Click a skill or passive to add a rank. At rank 2, pick one of a skill's two upgrades. Drag learned skills onto the bar; right-click a slot to clear it. The game is paused while this is open.</p></div>
+      <div id="treeGrid" class="tgrid"></div>
     </section>
 
     <div id="paused" class="modal" hidden>
@@ -98,8 +112,8 @@
           <div><kbd>Left click</kbd><span>Move. Hold it to keep walking and auto-attack anything in reach.</span></div>
           <div><kbd>W A S D</kbd><span>Move with the keyboard instead</span></div>
           <div><kbd>Shift + click</kbd><span>Thrust in place</span></div>
-          <div><kbd>Right click</kbd><span>Sweeping Strike (25 Valor)</span></div>
-          <div><kbd>1 2 3 4</kbd><span>Shield Bash, Phalanx Charge, War Cry, Javelin Volley</span></div>
+          <div><kbd>Right click</kbd> <kbd>1 2 3 4</kbd><span>The skills you place on your bar</span></div>
+          <div><kbd>K</kbd><span>Skill tree: spend points, choose upgrades, place skills</span></div>
           <div><kbd>Space</kbd><span>Dodge roll</span></div>
           <div><kbd>Q</kbd><span>Drink a healing draught</span></div>
           <div><kbd>I</kbd><span>Inventory and the merchant</span></div>

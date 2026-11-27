@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { ART_RES, HERO_TEMPLATE } from '../data/art';
 import type { Slot, StatKey } from '../data/items';
-import type { SkillId } from '../data/skills';
+import { BAR_SLOTS, SKILL_BY_ID, type BarSlot, type SkillId } from '../data/skills';
+import { NODE_BY_ID, TIER_POINTS, pointsForLevel, type NodeId, type PassiveId } from '../data/tree';
 import { itemStats, starterItem, type Item } from './items';
 
 export const MAX_LEVEL = 20;
@@ -25,7 +26,9 @@ export interface Dash {
   vx: number;
   vy: number;
   t: number;
-  kind: 'dodge' | 'charge';
+  kind: 'dodge' | 'charge' | 'skewer' | 'leap';
+  /** Where a leap lands, and how long the whole jump takes. */
+  land?: { x: number; y: number; total: number };
   hit: Set<unknown>;
   trailTimer: number;
 }
@@ -48,7 +51,25 @@ export class Player {
   equipped: Partial<Record<Slot, Item>> = {};
   bag: (Item | null)[] = Array(BAG_SIZE).fill(null);
 
-  cooldowns: Record<SkillId | 'dodge', number> = { thrust: 0, sweep: 0, bash: 0, charge: 0, warcry: 0, javelin: 0, dodge: 0 };
+  cooldowns: Record<SkillId | 'dodge', number> = {
+    thrust: 0, sweep: 0, javelin: 0, skewer: 0, bash: 0, aspis: 0, charge: 0, wall: 0, warcry: 0, whirl: 0, leap: 0, bloodlust: 0, dodge: 0,
+  };
+
+  // Skill tree. Thrust's first rank is free, so every Hoplite can fight.
+  ranks: Partial<Record<NodeId, number>> = { thrust: 1 };
+  /** The upgrade chosen for each skill: 0 for the first option, 1 for the second. */
+  upgrades: Partial<Record<SkillId, 0 | 1>> = {};
+  loadout: Record<BarSlot, SkillId | null> = { RMB: null, 1: null, 2: null, 3: null, 4: null };
+
+  // Timed effects from skills.
+  aspis = 0;
+  whirl = 0;
+  whirlTick = 0;
+  bloodlust = 0;
+  lustHealed = 0;
+  lustWindow = 0;
+  countered = false;
+  moving = false;
   facing = -Math.PI / 2;
   lockFacing = 0;
   dash: Dash | null = null;
@@ -94,19 +115,86 @@ export class Player {
     const g = (k: StatKey) => sum[k] ?? 0;
     const unarmed = this.equipped.mainHand ? 0 : 4;
     const lv = this.level - 1;
+    const r = (id: PassiveId) => this.rank(id);
     this.cached = {
-      weaponDamage: (g('damage') + unarmed + lv * 1.3) * (1 + g('damagePct')),
-      crit: Math.min(0.75, 0.05 + g('crit')),
-      critDmg: 0.5 + g('critDmg'),
-      attackSpeed: g('attackSpeed'),
-      armor: g('armor') + lv * 1.5,
-      maxHealth: Math.round(100 + lv * 12 + g('maxHealth')),
-      block: Math.min(0.5, 0.04 + g('block')),
-      moveSpeed: 210 * (1 + g('moveSpeed')),
-      valorPerHit: 8 + g('valorPerHit'),
-      cdr: Math.min(0.4, g('cdr')),
+      weaponDamage: (g('damage') + unarmed + lv * 1.3) * (1 + g('damagePct') + 0.05 * r('rage')),
+      crit: Math.min(0.75, 0.05 + g('crit') + 0.03 * r('keenPoint')),
+      critDmg: 0.5 + g('critDmg') + 0.15 * r('precision'),
+      attackSpeed: g('attackSpeed') + 0.05 * r('measured'),
+      armor: g('armor') + lv * 1.5 + 10 * r('bronzeSkin'),
+      maxHealth: Math.round((100 + lv * 12 + g('maxHealth')) * (1 + 0.06 * r('unbroken'))),
+      block: Math.min(0.6, 0.04 + g('block') + 0.04 * r('drill') + 0.1 * r('wallOfSparta')),
+      moveSpeed: 210 * (1 + g('moveSpeed') + 0.05 * r('spearDancer')),
+      valorPerHit: 8 + g('valorPerHit') + 2 * r('hunger') + (this.upgrade('thrust') === 1 ? 4 : 0),
+      cdr: Math.min(0.5, g('cdr') + 0.06 * r('trance')),
     };
     return this.cached;
+  }
+
+  // ---------------------------------------------------------------- skill tree
+
+  rank(id: NodeId) { return this.ranks[id] ?? 0; }
+  upgrade(id: SkillId) { return this.upgrades[id]; }
+  knows(id: SkillId) { return this.rank(id) > 0; }
+
+  get pointsTotal() { return pointsForLevel(this.level); }
+  /** Points spent so far. Thrust's free first rank doesn't count. */
+  get pointsSpent() {
+    let n = Object.values(this.ranks).reduce((a, b) => a + (b ?? 0), 0) - 1;
+    n += Object.keys(this.upgrades).length;
+    return n;
+  }
+  get pointsFree() { return Math.max(0, this.pointsTotal - this.pointsSpent); }
+
+  tierOpen(tier: number) { return this.pointsSpent >= TIER_POINTS[tier - 1]; }
+
+  /** Why a node can't take another rank, or null if it can. */
+  blockReason(id: NodeId): string | null {
+    const node = NODE_BY_ID[id];
+    if (this.rank(id) >= node.maxRank) return 'Fully ranked';
+    if (!this.tierOpen(node.tier)) return `Spend ${TIER_POINTS[node.tier - 1]} points in the tree to open tier ${node.tier}`;
+    if (this.pointsFree <= 0) return 'No skill points left. You get 2 more each level.';
+    return null;
+  }
+
+  learn(id: NodeId) {
+    if (this.blockReason(id)) return false;
+    this.ranks[id] = this.rank(id) + 1;
+    // A newly learned active skill goes to the first empty slot on the bar.
+    const skill = SKILL_BY_ID[id as SkillId];
+    if (skill && this.ranks[id] === 1 && !Object.values(this.loadout).includes(skill.id)) {
+      const slot = BAR_SLOTS.find((s) => !this.loadout[s]);
+      if (slot) this.loadout[slot] = skill.id;
+    }
+    this.invalidate();
+    return true;
+  }
+
+  upgradeBlockReason(id: SkillId): string | null {
+    if (this.upgrades[id] !== undefined) return 'Already chosen';
+    if (this.rank(id) < 2) return 'Needs rank 2 in the skill';
+    if (this.pointsFree <= 0) return 'No skill points left';
+    return null;
+  }
+
+  chooseUpgrade(id: SkillId, choice: 0 | 1) {
+    if (this.upgradeBlockReason(id)) return false;
+    this.upgrades[id] = choice;
+    this.invalidate();
+    return true;
+  }
+
+  assign(slot: BarSlot, id: SkillId | null) {
+    if (id && !this.knows(id)) return;
+    for (const s of BAR_SLOTS) if (id && this.loadout[s] === id) this.loadout[s] = null;
+    this.loadout[slot] = id;
+  }
+
+  resetTree() {
+    this.ranks = { thrust: 1 };
+    this.upgrades = {};
+    this.loadout = { RMB: null, 1: null, 2: null, 3: null, 4: null };
+    this.invalidate();
   }
 
   hasUnique(id: string) {

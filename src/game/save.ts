@@ -1,4 +1,6 @@
 import type { Slot } from '../data/items';
+import type { BarSlot, SkillId } from '../data/skills';
+import type { NodeId } from '../data/tree';
 import type { Item } from './items';
 
 // Progress is saved in this browser's localStorage. It survives closing the tab,
@@ -16,7 +18,9 @@ export interface SaveData {
   draughts: number;
   equipped: Partial<Record<Slot, Item>>;
   bag: (Item | null)[];
-  shop: { stock: (Item | null)[]; level: number };
+  shop: { stock: (Item | null)[]; level: number; buyback?: Item[]; freeRestocks?: number };
+  /** Missing in saves made before the skill tree. */
+  tree?: { ranks: Partial<Record<NodeId, number>>; upgrades: Partial<Record<SkillId, 0 | 1>>; loadout: Record<BarSlot, SkillId | null> };
 }
 
 export function loadSave(): SaveData | null {
