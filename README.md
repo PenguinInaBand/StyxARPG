@@ -39,7 +39,7 @@ Then open the address it prints, usually http://localhost:5173.
 | K | Skill tree |
 | Space | Dodge roll |
 | Q | Drink a healing draught |
-| I | Inventory and the merchant. Double-click to equip, unequip or buy; right-click to salvage. The merchant keeps your last 8 salvaged items to buy back, and each level up earns a free restock. |
+| I | Inventory and the merchant. Double-click to equip, unequip or buy; right-click to salvage. The merchant keeps your last 8 salvaged items to buy back (open **Buy back** under the merchant's stock), and each level up earns a free restock. Tick **Auto-salvage** under the bag to turn common or blessed items into obols as you pick them up. |
 | P or Esc | Pause |
 
 ## Saving

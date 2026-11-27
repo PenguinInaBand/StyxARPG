@@ -44,12 +44,14 @@ export class Hud {
   private slots: { key: 'LMB' | BarSlot; el: HTMLElement; cd: HTMLElement; num: HTMLElement; wasCooling: boolean }[] = [];
   private treeWasPaused = false;
   private pointsHinted = false;
+  private fadeTargets: HTMLElement[] = [];
   private toastTimer = 0;
   private lastBuffs = '';
 
   bind(scene: GameScene) {
     this.scene = scene;
     this.buildSkillBar();
+    this.fadeTargets = ['.stat.hp', '#skills', '.stat.res', '.topleft', '.topright'].map((q) => document.querySelector(q) as HTMLElement);
     $('treeBtn').addEventListener('click', () => this.toggleTree());
     $('treeClose').addEventListener('click', () => this.toggleTree(false));
     $('treeReset').addEventListener('click', () => this.scene.resetTree());
@@ -59,6 +61,11 @@ export class Hud {
     $('helpBtn').addEventListener('click', () => { this.scene.started = false; $('intro').hidden = false; });
     $('pauseBtn').addEventListener('click', () => this.togglePause());
     $('resume').addEventListener('click', () => this.togglePause(false));
+    for (const [id, rarity] of [['autoCommon', 'common'], ['autoBlessed', 'blessed']] as const) {
+      const box = $(id) as HTMLInputElement;
+      box.checked = this.scene.autoSalvage[rarity];
+      box.addEventListener('change', () => this.scene.setAutoSalvage(rarity, box.checked));
+    }
     $('tabBag').addEventListener('click', () => this.showTab('bag'));
     $('tabShop').addEventListener('click', () => this.showTab('shop'));
     $('restock').addEventListener('click', () => this.scene.paidRestock());
@@ -123,6 +130,7 @@ export class Hud {
     ].join('');
     if (buffs !== this.lastBuffs) { $('buffs').innerHTML = buffs; this.lastBuffs = buffs; }
 
+    this.fadeOverEnemies();
     const free = p.pointsFree;
     if (!this.pointsHinted && free > 0) {
       this.pointsHinted = true;
@@ -150,6 +158,18 @@ export class Hud {
         ui.el.classList.add('ready');
       }
       ui.wasCooling = cooling;
+    }
+  }
+
+  /** Fades a piece of the HUD while an enemy is behind it, so nothing can hide under the bars. */
+  private fadeOverEnemies() {
+    const pts = this.scene.enemyScreenPoints();
+    for (const el of this.fadeTargets) {
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      const pad = 6;
+      const hit = pts.some((pt) => pt.x + pt.r > r.left - pad && pt.x - pt.r < r.right + pad && pt.y + pt.r > r.top - pad && pt.y - pt.r < r.bottom + pad);
+      el.classList.toggle('faded', hit);
     }
   }
 
@@ -261,6 +281,7 @@ export class Hud {
       back.appendChild(wrap);
     });
     $('buybackEmpty').hidden = this.scene.buyback.length > 0;
+    $('buybackCount').textContent = this.scene.buyback.length ? `(${this.scene.buyback.length})` : '';
     $('shopObols').textContent = `${p.obols}`;
     const restock = $('restock') as HTMLButtonElement;
     const freeN = this.scene.freeRestocks;
