@@ -28,7 +28,7 @@ export interface Dash {
   vx: number;
   vy: number;
   t: number;
-  kind: 'dodge' | 'charge' | 'skewer' | 'leap';
+  kind: 'dodge' | 'charge' | 'skewer' | 'leap' | 'vault' | 'hunt';
   /** Where a leap lands, and how long the whole jump takes. */
   land?: { x: number; y: number; total: number };
   hit: Set<unknown>;
@@ -87,6 +87,17 @@ export class Player {
   // Psychopomp effects.
   /** Shroud of Asphodel: overhealing kept as a ward. */
   drainWard = 0;
+  // Huntress effects.
+  /** Cloak of Night: seconds left hidden. */
+  veil = 0;
+  /** The next attack out of the dark gets the Cloak of Night bonus. */
+  veilStrike = false;
+  /** Silver Moon: seconds left. */
+  moon = 0;
+  /** Light Feet: seconds of extra speed after a Vault. */
+  lightFeet = 0;
+  /** Bow of Artemis counts Loose Arrows; every fifth is silver. */
+  arrowCount = 0;
   facing = -Math.PI / 2;
   lockFacing = 0;
   dash: Dash | null = null;
@@ -141,19 +152,21 @@ export class Player {
     const ci = this.info;
     // Passives from different classes that give the same stat are added together; a hero only ever has one class's.
     this.cached = {
-      weaponDamage: (g('damage') + unarmed + lv * 1.3) * (1 + g('damagePct') + 0.05 * (r('rage') + r('sunlit') + r('paleHarvest')) + 0.06 * this.tollCoins),
-      crit: Math.min(0.75, 0.05 + g('crit') + 0.03 * (r('keenPoint') + r('charged') + r('deepCurrent'))),
-      critDmg: Math.max(0.2, 0.5 + g('critDmg') + 0.15 * (r('precision') + r('thunderous')) - 0.3 * r('foretold')),
-      attackSpeed: g('attackSpeed') + 0.05 * (r('measured') + r('quickened')),
-      armor: g('armor') + lv * ci.armorPerLevel + 10 * (r('bronzeSkin') + r('warded') + r('greyRoots')),
-      maxHealth: Math.round((ci.baseHealth + lv * ci.healthPerLevel + g('maxHealth')) * (1 + 0.06 * (r('unbroken') + r('radiance') + r('deathless')))),
+      weaponDamage: (g('damage') + unarmed + lv * 1.3) * (1 + g('damagePct') + 0.05 * (r('rage') + r('sunlit') + r('paleHarvest') + r('drawWeight')) + 0.06 * this.tollCoins),
+      // Deadeye doubles the Huntress's critical chance.
+      crit: Math.min(0.75, (0.05 + g('crit') + 0.03 * (r('keenPoint') + r('charged') + r('deepCurrent') + r('steadyAim'))) * (r('deadeye') ? 2 : 1)),
+      critDmg: Math.max(0.2, 0.5 + g('critDmg') + 0.15 * (r('precision') + r('thunderous') + r('keenEye')) - 0.3 * r('foretold')),
+      attackSpeed: g('attackSpeed') + 0.05 * (r('measured') + r('quickened') + r('quickDraw')),
+      armor: g('armor') + lv * ci.armorPerLevel + 10 * (r('bronzeSkin') + r('warded') + r('greyRoots') + r('huntersHide')),
+      maxHealth: Math.round((ci.baseHealth + lv * ci.healthPerLevel + g('maxHealth')) * (1 + 0.06 * (r('unbroken') + r('radiance') + r('deathless') + r('nightBorn')))),
       block: Math.min(0.6, (this.cls === 'hoplite' ? 0.04 : 0) + g('block') + 0.04 * r('drill') + 0.1 * r('wallOfSparta')),
-      moveSpeed: 210 * (1 + g('moveSpeed') + 0.05 * (r('spearDancer') + r('heliotrope') + r('asphodelStride'))),
+      moveSpeed: 210 * (1 + g('moveSpeed') + 0.05 * (r('spearDancer') + r('heliotrope') + r('asphodelStride') + r('fleetFoot'))),
       valorPerHit: this.cls === 'hoplite'
         ? 8 + g('valorPerHit') + 2 * r('hunger') + (this.upgrade('thrust') === 1 ? 4 : 0)
         : this.cls === 'psychopomp' ? 2 + g('valorPerHit') + r('riverWisdom')
+        : this.cls === 'huntress' ? 3 + g('valorPerHit') + r('fletcher')
         : 3 + g('valorPerHit'),
-      cdr: Math.min(0.5, g('cdr') + 0.06 * (r('trance') + r('galvanic') + r('lethe'))),
+      cdr: Math.min(0.5, g('cdr') + 0.06 * (r('trance') + r('galvanic') + r('lethe') + r('nocturne'))),
     };
     return this.cached;
   }

@@ -15,9 +15,13 @@ export type SkillId =
   // Psychopomp
   | 'raiseShade' | 'shadeHoplite' | 'boundFury' | 'procession'
   | 'styxTouch' | 'mire' | 'blackCurrent' | 'oath'
-  | 'wither' | 'greyBloom' | 'harvest' | 'fieldAsphodel';
+  | 'wither' | 'greyBloom' | 'harvest' | 'fieldAsphodel'
+  // Huntress
+  | 'looseArrow' | 'volley' | 'heartseeker' | 'silverMoon'
+  | 'markQuarry' | 'snare' | 'thornbriar' | 'hounds'
+  | 'vault' | 'shadowCloak' | 'arrowWheel' | 'nightHunt';
 
-export type BranchId = 'Phalanx' | 'Dory' | 'Fury of Ares' | 'Sunfire' | 'Storm' | 'Fate' | 'Shades' | 'Styx' | 'Asphodel';
+export type BranchId = 'Phalanx' | 'Dory' | 'Fury of Ares' | 'Sunfire' | 'Storm' | 'Fate' | 'Shades' | 'Styx' | 'Asphodel' | 'Bow' | 'Snares' | 'Night';
 /** Skill bar slots. Left click is always Thrust; the rest are chosen in the skill tree. */
 export type BarSlot = 'RMB' | '1' | '2' | '3' | '4';
 export const BAR_SLOTS: BarSlot[] = ['RMB', '1', '2', '3', '4'];
@@ -33,7 +37,7 @@ export interface SkillDef {
   maxRank: number;
   /** Seconds. Thrust, Sweeping Strike and Javelin Volley scale with attack speed instead of cooldown reduction. */
   cooldown: number;
-  /** Valor, Insight or Souls spent. */
+  /** Valor, Insight, Souls or Focus spent. */
   cost: number;
   /** Damage as a multiple of weapon damage at rank 1. */
   mult: number;
@@ -355,16 +359,119 @@ const PSYCHOPOMP: Omit<SkillDef, 'cls'>[] = [
   },
 ];
 
+const HUNTRESS: Omit<SkillDef, 'cls'>[] = [
+  // ------------------------------------------------------------ Bow
+  {
+    id: 'looseArrow', name: 'Loose Arrow', branch: 'Bow', tier: 1, maxRank: 5, cooldown: 0.5, cost: 0, mult: 0.9, range: 560, arc: 0,
+    text: (r) => `Loose an arrow for ${pct(0.9 * rankScale(r))} weapon damage. Each hit gives Focus.`,
+    upgrades: [
+      { name: 'Twin Shot', text: 'Loose two arrows side by side, each for 70% of the damage.' },
+      { name: 'Broadhead', text: 'Arrows fly through every enemy in their path.' },
+    ],
+  },
+  {
+    id: 'volley', name: 'Volley', branch: 'Bow', tier: 2, maxRank: 5, cooldown: 7, cost: 25, mult: 0.45, range: 130, arc: 0,
+    text: (r) => `Arrows rain on the ground at the cursor for 2 seconds, hitting everything there for ${pct(0.45 * rankScale(r))} weapon damage four times a second.`,
+    upgrades: [
+      { name: 'Pinning Rain', text: 'Enemies under the rain move 40% slower.' },
+      { name: 'Storm of Arrows', text: 'The rain lasts twice as long and covers 30% more ground.' },
+    ],
+  },
+  {
+    id: 'heartseeker', name: 'Heartseeker', branch: 'Bow', tier: 3, maxRank: 5, cooldown: 5, cost: 30, mult: 2.6, range: 820, arc: 0,
+    text: (r) => `A heavy arrow that flies through every enemy in a line for ${pct(2.6 * rankScale(r))} weapon damage, with +40% critical chance.`,
+    upgrades: [
+      { name: 'Heart Piercer', text: 'If it kills, its Focus and cooldown come back.' },
+      { name: 'Wide Shaft', text: 'The arrow is three times as wide and knocks enemies back.' },
+    ],
+  },
+  {
+    id: 'silverMoon', name: 'Silver Moon', branch: 'Bow', tier: 4, maxRank: 5, cooldown: 22, cost: 40, mult: 0, range: 0, arc: 0,
+    text: (r) => `The moon shines on you for ${8 + (r - 1)} seconds: Loose Arrow looses two more arrows in a fan, and your skills cost half as much Focus.`,
+    upgrades: [
+      { name: 'Full Moon', text: 'The moon shines 4 seconds longer.' },
+      { name: "Moon's Blessing", text: 'Each kill under the moon heals you for 3% of your health.' },
+    ],
+  },
+  // ------------------------------------------------------------ Snares
+  {
+    id: 'markQuarry', name: 'Mark the Quarry', branch: 'Snares', tier: 1, maxRank: 5, cooldown: 1.5, cost: 10, mult: 0, range: 600, arc: 0,
+    text: (r) => `Mark the enemy nearest the cursor as your quarry for 10 seconds. It takes ${20 + 5 * (r - 1)}% more damage from you, and killing it gives back 15 Focus.`,
+    upgrades: [
+      { name: "Hunter's Eye", text: 'Also marks the two enemies nearest your quarry.' },
+      { name: 'Blood Trail', text: 'Marked enemies move 30% slower and bleed for 50% weapon damage over 3 seconds.' },
+    ],
+  },
+  {
+    id: 'snare', name: 'Bronze Snare', branch: 'Snares', tier: 2, maxRank: 5, cooldown: 5, cost: 15, mult: 1.5, range: 450, arc: 0,
+    text: (r) => `Set a bronze snare at the cursor. The first enemy to step on it takes ${pct(1.5 * rankScale(r))} weapon damage and is held fast for 2 seconds. You can keep 3 snares set.`,
+    upgrades: [
+      { name: 'Spiked Jaws', text: 'The snare also bleeds its catch for 100% weapon damage over 3 seconds.' },
+      { name: 'Hunting Net', text: 'The snare throws a net that catches every enemy near it.' },
+    ],
+  },
+  {
+    id: 'thornbriar', name: 'Thornbriar', branch: 'Snares', tier: 3, maxRank: 5, cooldown: 9, cost: 25, mult: 0.35, range: 150, arc: 0,
+    text: (r) => `Scatter black thorns at the cursor for 6 seconds. Enemies in them move 50% slower and take ${pct(0.35 * rankScale(r))} weapon damage twice a second.`,
+    upgrades: [
+      { name: 'Poisoned Thorns', text: 'The thorns deal twice as much to marked enemies.' },
+      { name: 'Wide Scatter', text: 'The thorns cover 40% more ground and last 3 seconds longer.' },
+    ],
+  },
+  {
+    id: 'hounds', name: 'Hounds of Hecate', branch: 'Snares', tier: 4, maxRank: 5, cooldown: 24, cost: 45, mult: 1.1, range: 0, arc: 0,
+    text: (r) => `Loose two black hounds of Hecate for 12 seconds. They run down your quarry first, then whatever is nearest, biting for ${pct(1.1 * rankScale(r))} weapon damage. Enemies can't hurt them.`,
+    upgrades: [
+      { name: 'Pack of Three', text: 'A third hound runs with them.' },
+      { name: 'Hunting Howl', text: 'Every bite marks the enemy as your quarry.' },
+    ],
+  },
+  // ------------------------------------------------------------ Night
+  {
+    id: 'vault', name: 'Vault', branch: 'Night', tier: 1, maxRank: 5, cooldown: 5, cost: 0, mult: 1.2, range: 230, arc: 0,
+    text: (r) => `Spring back away from the cursor and loose an arrow at it in mid-air for ${pct(1.2 * rankScale(r))} weapon damage. You can't be hit while vaulting.`,
+    upgrades: [
+      { name: 'Parting Shot', text: 'Loose three arrows in a fan instead of one.' },
+      { name: 'Light Feet', text: 'Move 30% faster for 3 seconds after you land.' },
+    ],
+  },
+  {
+    id: 'shadowCloak', name: 'Cloak of Night', branch: 'Night', tier: 2, maxRank: 5, cooldown: 14, cost: 20, mult: 0, range: 0, arc: 0,
+    text: (r) => `Wrap yourself in night for ${(4 + 0.5 * (r - 1)).toFixed(1)} seconds. Enemies lose sight of you, and your next arrow or strike deals 150% more and is critical. Attacking ends it.`,
+    upgrades: [
+      { name: 'Deep Night', text: 'Attacking no longer ends it.' },
+      { name: 'Ambush', text: 'The first attack out of the dark also holds its targets fast for 1.5 seconds.' },
+    ],
+  },
+  {
+    id: 'arrowWheel', name: 'Wheel of Arrows', branch: 'Night', tier: 3, maxRank: 5, cooldown: 8, cost: 30, mult: 0.8, range: 460, arc: 0,
+    text: (r) => `Spin and loose 12 arrows in every direction, each for ${pct(0.8 * rankScale(r))} weapon damage.`,
+    upgrades: [
+      { name: 'Second Turn', text: 'Spin again a moment later.' },
+      { name: 'Barbed Arrows', text: 'The arrows fly through enemies, and each one bleeds for 30% weapon damage.' },
+    ],
+  },
+  {
+    id: 'nightHunt', name: 'Night Hunt', branch: 'Night', tier: 4, maxRank: 5, cooldown: 22, cost: 40, mult: 1.8, range: 360, arc: 0,
+    text: (r) => `Vanish and strike up to 5 enemies near the cursor in turn, appearing beside each for ${pct(1.8 * rankScale(r))} weapon damage. You can't be hit until it ends.`,
+    upgrades: [
+      { name: 'Eclipse', text: 'Every strike is critical.' },
+      { name: 'Endless Night', text: 'Strike up to 8 enemies, then stay wrapped in Cloak of Night for 2 seconds.' },
+    ],
+  },
+];
+
 export const SKILLS: SkillDef[] = [
   ...HOPLITE.map((s) => ({ ...s, cls: 'hoplite' as const })),
   ...ORACLE.map((s) => ({ ...s, cls: 'oracle' as const })),
   ...PSYCHOPOMP.map((s) => ({ ...s, cls: 'psychopomp' as const })),
+  ...HUNTRESS.map((s) => ({ ...s, cls: 'huntress' as const })),
 ];
 
 export const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s])) as Record<SkillId, SkillDef>;
 
 /** Skills whose timer is an attack time that scales with attack speed. */
-export const SPEED_SCALED: SkillId[] = ['thrust', 'sweep', 'javelin', 'sunbolt', 'spark', 'lance', 'chain', 'styxTouch', 'raiseShade'];
+export const SPEED_SCALED: SkillId[] = ['thrust', 'sweep', 'javelin', 'sunbolt', 'spark', 'lance', 'chain', 'styxTouch', 'raiseShade', 'looseArrow'];
 
 /** Skills that count as lightning, for Storm passives and Eye of the Storm. */
 export const LIGHTNING: SkillId[] = ['spark', 'chain', 'thunderhead', 'aegisStorm'];

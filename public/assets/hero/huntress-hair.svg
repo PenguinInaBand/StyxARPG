@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-64 -112 128 176">
+<!-- Hero template: 128 x 176 units, the character stands on the origin (0,0) and faces up. Keep this viewBox so every part lines up. -->
+<defs><radialGradient id="hair" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#7a3e24"/><stop offset=".6" stop-color="#4a2414"/><stop offset="1" stop-color="#1e0e08"/></radialGradient><linearGradient id="silver" x1="0" x2="1"><stop offset="0" stop-color="#f4f7fa"/><stop offset="1" stop-color="#8b9bc2"/></linearGradient></defs>
+<!-- Hair bound in a long braid down the back, and a silver crescent of Artemis at the brow. -->
+<path d="M-3 8 Q-5 16 -1 22 Q1 26 2 22 Q5 16 3 8Z" fill="url(#hair)"/>
+<circle cx="0" cy="21" r="2" fill="#c89344"/>
+<circle r="11.5" fill="url(#hair)"/>
+<path d="M-7 -10 Q0 -15 7 -10 Q0 -12.5 -7 -10Z" fill="url(#silver)" stroke="#4c5852" stroke-width=".5"/>
+<path d="M-6 -11 A7 7 0 0 1 6 -11 A5.5 5.5 0 0 0 -6 -11Z" fill="url(#silver)"/>
+<ellipse cx="-4" cy="-3" rx="3" ry="2" fill="#fff0d8" opacity=".2"/>
+</svg>

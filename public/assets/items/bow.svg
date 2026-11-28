@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<!-- Item icon: 64 x 64. Rarity is shown by the frame in the UI, not in the drawing. -->
+<defs><linearGradient id="yew" x1="0" x2="1"><stop offset="0" stop-color="#3a2618"/><stop offset=".5" stop-color="#a07a52"/><stop offset="1" stop-color="#2a1c12"/></linearGradient></defs>
+<path d="M18 6 Q52 32 18 58" fill="none" stroke="url(#yew)" stroke-width="5" stroke-linecap="round"/>
+<path d="M18 6 L18 58" stroke="#e4e9f4" stroke-width="1.2"/>
+<rect x="32" y="27" width="6" height="10" rx="2" fill="#c89344" stroke="#3d260c" stroke-width="1"/>
+</svg>

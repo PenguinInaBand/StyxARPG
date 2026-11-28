@@ -5,7 +5,7 @@ export type Slot =
 
 export type ItemType =
   | 'helmet' | 'breastplate' | 'bracers' | 'greaves' | 'sandals'
-  | 'amulet' | 'ring' | 'spear' | 'shield' | 'staff' | 'censer' | 'kerykeion' | 'torch';
+  | 'amulet' | 'ring' | 'spear' | 'shield' | 'staff' | 'censer' | 'kerykeion' | 'torch' | 'bow' | 'quiver';
 
 export type Rarity = 'common' | 'blessed' | 'heroic' | 'unique';
 
@@ -34,7 +34,7 @@ export const STATS: Record<StatKey, StatInfo> = {
   maxHealth: { label: (v) => `+${Math.round(v)} Health`, min: 10, max: 22, scales: true, percent: false },
   block: { label: (v) => `+${pct(v)} Block chance`, min: 0.03, max: 0.07, scales: false, percent: true },
   moveSpeed: { label: (v) => `+${pct(v)} Movement speed`, min: 0.04, max: 0.08, scales: false, percent: true },
-  valorPerHit: { label: (v) => `+${Math.round(v)} Valor, Insight or Souls per hit`, min: 1, max: 3, scales: false, percent: false },
+  valorPerHit: { label: (v) => `+${Math.round(v)} Valor, Insight, Souls or Focus per hit`, min: 1, max: 3, scales: false, percent: false },
   cdr: { label: (v) => `−${pct(v)} Cooldowns`, min: 0.04, max: 0.09, scales: false, percent: true },
 };
 
@@ -61,6 +61,8 @@ export const BASES: BaseItem[] = [
   { type: 'censer', cls: 'oracle', name: 'Bronze Censer', slots: ['offHand'], implicit: { cdr: 0.04, damagePct: 0.04 } },
   { type: 'kerykeion', cls: 'psychopomp', name: "Herald's Wand", slots: ['mainHand'], implicit: { damage: 8 } },
   { type: 'torch', cls: 'psychopomp', name: 'Grave Torch', slots: ['offHand'], implicit: { maxHealth: 10, damagePct: 0.04 } },
+  { type: 'bow', cls: 'huntress', name: 'Yew Bow', slots: ['mainHand'], implicit: { damage: 8 } },
+  { type: 'quiver', cls: 'huntress', name: 'Leather Quiver', slots: ['offHand'], implicit: { crit: 0.03, attackSpeed: 0.04 } },
 ];
 
 export const RARITY: Record<Rarity, { label: string; affixes: [number, number]; weight: number; color: string; rank: number }> = {
@@ -73,7 +75,8 @@ export const RARITY: Record<Rarity, { label: string; affixes: [number, number]; 
 export type UniquePower =
   | 'dory300' | 'ferrySandals' | 'ferrymanObol' | 'leonidasAspis'
   | 'laurelDelphi' | 'boltZeus' | 'spindleClotho' | 'mantleHelios' | 'eyeGraeae'
-  | 'torchHecate' | 'coinPersephone' | 'kerykeionHermes' | 'maskThanatos' | 'shroudAsphodel';
+  | 'torchHecate' | 'coinPersephone' | 'kerykeionHermes' | 'maskThanatos' | 'shroudAsphodel'
+  | 'bowArtemis' | 'quiverOrion' | 'veilNyx' | 'collarCerberus' | 'sandalsAtalanta';
 
 export interface UniqueDef {
   id: UniquePower;
@@ -173,6 +176,37 @@ export const UNIQUES: UniqueDef[] = [
     power: 'Draining past full health becomes a ward that soaks damage, up to 30% of your health.',
     flavor: '"The meadow is grey, and very quiet."',
   },
+  // Huntress
+  {
+    id: 'bowArtemis', cls: 'huntress', name: 'Bow of Artemis', type: 'bow',
+    stats: { damage: 6, crit: 0.05, attackSpeed: 0.06 },
+    power: 'Every fifth Loose Arrow is a silver arrow that flies through everything and deals triple damage.',
+    flavor: '"The goddess hunts by moonlight, even here."',
+  },
+  {
+    id: 'quiverOrion', cls: 'huntress', name: 'Quiver of Orion', type: 'quiver',
+    stats: { damagePct: 0.1, crit: 0.03, cdr: 0.05 },
+    power: 'Volley rains twice as hard, and Heartseeker looses two more arrows beside the first.',
+    flavor: '"So proud a hunter that the earth sent a scorpion for him."',
+  },
+  {
+    id: 'veilNyx', cls: 'huntress', name: 'Veil of Nyx', type: 'breastplate',
+    stats: { armor: 10, maxHealth: 25, moveSpeed: 0.05 },
+    power: 'Every dodge roll wraps you in Cloak of Night for 1.5 seconds, with its bonus for your next attack.',
+    flavor: '"Even Zeus feared the Night."',
+  },
+  {
+    id: 'collarCerberus', cls: 'huntress', name: 'Collar of Cerberus', type: 'amulet',
+    stats: { maxHealth: 20, damagePct: 0.08, critDmg: 0.2 },
+    power: 'Your hounds have three heads: every bite also hits the two enemies nearest the one bitten.',
+    flavor: '"Three heads, and none of them sleeps."',
+  },
+  {
+    id: 'sandalsAtalanta', cls: 'huntress', name: 'Sandals of Atalanta', type: 'sandals',
+    stats: { moveSpeed: 0.08, attackSpeed: 0.05, armor: 5 },
+    power: 'Arrows you loose while moving deal 30% more damage, and every kill makes your dodge roll ready again.',
+    flavor: '"She lost one race, and only to gold."',
+  },
 ];
 
 const PREFIX = ['Achaean', 'Myrmidon', 'Spartan', 'Theban', 'Argive', 'Corinthian', 'Olympian', 'Stygian', 'Elysian', 'Thracian'];
@@ -190,6 +224,8 @@ const NOUN: Record<ItemType, string[]> = {
   censer: ['Censer', 'Brazier', 'Thurible'],
   kerykeion: ['Wand', 'Kerykeion', 'Rod'],
   torch: ['Torch', 'Brand', 'Lamp'],
+  bow: ['Bow', 'Longbow', 'Toxon'],
+  quiver: ['Quiver', 'Arrow Case', 'Pharetra'],
 };
 const SUFFIX: Record<StatKey, string> = {
   damage: 'of Ares', damagePct: 'of Might', crit: 'of Precision', critDmg: 'of Ruin', attackSpeed: 'of Haste',
