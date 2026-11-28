@@ -1,6 +1,6 @@
 // The playable classes. Each has its own resource, starting gear, art and skill tree.
 
-export type ClassId = 'hoplite' | 'oracle' | 'psychopomp';
+export type ClassId = 'hoplite' | 'oracle' | 'psychopomp' | 'huntress';
 
 export interface ClassInfo {
   id: ClassId;
@@ -14,14 +14,14 @@ export interface ClassInfo {
   /** Resource gained per second, all the time. The Hoplite builds Valor by hitting instead. */
   regen: number;
   /** The skill on left click. It is always known and can't be moved. */
-  primary: 'thrust' | 'sunbolt' | 'styxTouch';
+  primary: 'thrust' | 'sunbolt' | 'styxTouch' | 'looseArrow';
   baseHealth: number;
   healthPerLevel: number;
   armorPerLevel: number;
   /** Art keys for the five hero parts, in drawing order. */
   art: { weapon: string; cloak: string; body: string; offhand: string; head: string };
   /** Item types the class starts with in its hands. */
-  starter: { mainHand: 'spear' | 'staff' | 'kerykeion'; offHand: 'shield' | 'censer' | 'torch' };
+  starter: { mainHand: 'spear' | 'staff' | 'kerykeion' | 'bow'; offHand: 'shield' | 'censer' | 'torch' | 'quiver' };
 }
 
 export const CLASSES: Record<ClassId, ClassInfo> = {
@@ -46,9 +46,16 @@ export const CLASSES: Record<ClassId, ClassInfo> = {
     art: { weapon: 'psychopomp-wand', cloak: 'psychopomp-shroud', body: 'psychopomp-tunic', offhand: 'psychopomp-torch', head: 'psychopomp-hood' },
     starter: { mainHand: 'kerykeion', offHand: 'torch' },
   },
+  huntress: {
+    id: 'huntress', name: 'Huntress', resource: 'Focus', resourceColor: '#8b9bc2', regen: 5, primary: 'looseArrow',
+    blurb: 'A night hunter of Artemis. Shoots, sets snares, looses hounds and vanishes into the dark. Hits and dodges give Focus.',
+    baseHealth: 88, healthPerLevel: 10, armorPerLevel: 0.9,
+    art: { weapon: 'huntress-bow', cloak: 'huntress-cloak', body: 'huntress-tunic', offhand: 'huntress-quiver', head: 'huntress-hair' },
+    starter: { mainHand: 'bow', offHand: 'quiver' },
+  },
 };
 
-export const CLASS_IDS: ClassId[] = ['hoplite', 'oracle', 'psychopomp'];
+export const CLASS_IDS: ClassId[] = ['hoplite', 'oracle', 'psychopomp', 'huntress'];
 
 const CLASS_KEY = 'styx-class';
 
@@ -56,7 +63,7 @@ const CLASS_KEY = 'styx-class';
 export function currentClass(): ClassId {
   try {
     const c = localStorage.getItem(CLASS_KEY);
-    return c === 'oracle' || c === 'psychopomp' ? c : 'hoplite';
+    return c === 'oracle' || c === 'psychopomp' || c === 'huntress' ? c : 'hoplite';
   } catch {
     return 'hoplite';
   }

@@ -2,15 +2,16 @@
 
 A top-down action RPG set on the shores of the river Styx, styled like a Renaissance painting. It runs in the browser.
 
-This is the **playable core**: three classes (the Hoplite, the Oracle and the Psychopomp), each with a full skill tree, three enemy types plus elites, loot with random stats, unique items, an inventory and a merchant. The design doc covers the full plan: four classes, the Charon boss and more.
+This is the **playable core**: four classes (the Hoplite, the Oracle, the Psychopomp and the Huntress), each with a full skill tree, three enemy types plus elites, loot with random stats, unique items, an inventory and a merchant. The design doc covers the full plan, including the Charon boss.
 
 ## Classes
 
-Pick a class on the title screen. Each class has its own save, so you can keep a Hoplite, an Oracle and a Psychopomp side by side.
+Pick a class on the title screen. Each class has its own save, so you can keep one of each side by side.
 
 - **Hoplite:** spear and shield. Builds Valor by landing hits. Branches: Phalanx, Dory, Fury of Ares.
 - **Oracle:** fights from range. Insight refills on its own. Branches: Sunfire (burning light), Storm (lightning) and Fate (marks, threads and slowed time).
 - **Psychopomp:** a guide of the dead. Souls come from hits and kills (and trickle in slowly). Branches: Shades (summons that fight for you and draw enemies off you), Styx (curses that stack up to 5 and drown enemies over time) and Asphodel (draining life to heal).
+- **Huntress:** a night hunter of Artemis with a bow. Focus refills on its own, and hits and dodge rolls add more. Branches: Bow (arrows and critical hits), Snares (marking a quarry, bronze snares, thorns and the Hounds of Hecate) and Night (vaulting, hiding in Cloak of Night and striking from the dark).
 
 ## Skill trees
 
@@ -20,7 +21,7 @@ Press **K** to open your class's tree. The game pauses while it's open.
 - There are **three branches**: Phalanx (blocking and counterattacks), Dory (spear reach and precision) and Fury of Ares (rage and area damage). Each has 4 active skills, 6 passives and 1 keystone.
 - **Tiers** open once you've spent 5, 12 and 20 points anywhere in the tree. Keystones sit in the last tier.
 - Each active skill has up to 5 ranks. At rank 2 you pick **one of two upgrades** that changes how it works.
-- Your basic attack (Thrust or Sunbolt) is always on left click. Drag any other learned skill onto right click or 1 to 4.
+- Your basic attack (Thrust, Sunbolt, Styx Touch or Loose Arrow) is always on left click. Drag any other learned skill onto right click or 1 to 4.
 - **Reset tree** returns every point. It's free up to level 5, then costs obols.
 
 Skills, passives and keystones live in `src/data/skills.ts` and `src/data/tree.ts`.

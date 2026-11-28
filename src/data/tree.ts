@@ -18,7 +18,12 @@ export type PassiveId =
   | 'gravewarden' | 'coldHands' | 'pallbearer' | 'soulBond' | 'chorus' | 'deathless'
   | 'blackWater' | 'riverWisdom' | 'deepCurrent' | 'undertowP' | 'coldDepths' | 'lethe'
   | 'paleHarvest' | 'greyRoots' | 'deathsDoor' | 'witheringTouch' | 'quietEnd' | 'asphodelStride'
-  | 'legion' | 'unbreakableOath' | 'tollTaker';
+  | 'legion' | 'unbreakableOath' | 'tollTaker'
+  // Huntress
+  | 'steadyAim' | 'drawWeight' | 'fletcher' | 'longShot' | 'keenEye' | 'quickDraw'
+  | 'trapper' | 'predator' | 'bloodScent' | 'ironJaws' | 'packLeader' | 'huntersHide'
+  | 'fleetFoot' | 'evasion' | 'shadowstep' | 'nightBorn' | 'tumblingShot' | 'nocturne'
+  | 'deadeye' | 'apexPredator' | 'windrunner';
 
 export type NodeId = SkillId | PassiveId;
 
@@ -50,6 +55,9 @@ export const BRANCHES: { id: BranchId; cls: ClassId; focus: string }[] = [
   { id: 'Shades', cls: 'psychopomp', focus: 'Summoned dead' },
   { id: 'Styx', cls: 'psychopomp', focus: 'River curses and damage over time' },
   { id: 'Asphodel', cls: 'psychopomp', focus: 'Draining life' },
+  { id: 'Bow', cls: 'huntress', focus: 'Archery and critical hits' },
+  { id: 'Snares', cls: 'huntress', focus: 'Marks, traps and hounds' },
+  { id: 'Night', cls: 'huntress', focus: 'Agility and ambush' },
 ];
 
 const per = (n: number, unit = '%') => (r: number) => `${Math.round(n * Math.max(r, 1) * 10) / 10}${unit}`;
@@ -162,10 +170,47 @@ const PSYCHOPOMP_PASSIVES: Omit<PassiveDef, 'cls'>[] = [
   },
 ];
 
+const HUNTRESS_PASSIVES: Omit<PassiveDef, 'cls'>[] = [
+  // Bow
+  { id: 'steadyAim', name: 'Steady Aim', branch: 'Bow', tier: 1, maxRank: 3, text: (r) => `+${per(3)(r)} critical chance.` },
+  { id: 'drawWeight', name: 'Heavy Draw', branch: 'Bow', tier: 1, maxRank: 3, text: (r) => `+${per(5)(r)} damage.` },
+  { id: 'fletcher', name: 'Fletcher', branch: 'Bow', tier: 2, maxRank: 2, text: (r) => `Hits give ${per(1, '')(r)} more Focus.` },
+  { id: 'longShot', name: 'Long Shot', branch: 'Bow', tier: 2, maxRank: 3, text: (r) => `Deal ${per(6)(r)} more damage to enemies more than 300 away from you.` },
+  { id: 'keenEye', name: 'Keen Eye', branch: 'Bow', tier: 3, maxRank: 3, text: (r) => `+${per(15)(r)} critical damage.` },
+  { id: 'quickDraw', name: 'Quick Draw', branch: 'Bow', tier: 3, maxRank: 3, text: (r) => `+${per(5)(r)} attack speed.` },
+  {
+    id: 'deadeye', name: 'Deadeye', branch: 'Bow', tier: 4, maxRank: 1, keystone: true,
+    text: () => 'Your critical chance is doubled, but enemies within 180 of you take 40% less damage from you.',
+  },
+  // Snares
+  { id: 'trapper', name: 'Trapper', branch: 'Snares', tier: 1, maxRank: 2, text: (r) => `Keep ${per(1, '')(r)} more snare${r > 1 ? 's' : ''} set at once.` },
+  { id: 'predator', name: 'Predator', branch: 'Snares', tier: 1, maxRank: 3, text: (r) => `Your quarry takes a further ${per(5)(r)} more damage from you.` },
+  { id: 'bloodScent', name: 'Blood Scent', branch: 'Snares', tier: 2, maxRank: 2, text: (r) => `Kills give ${per(3, '')(r)} Focus.` },
+  { id: 'ironJaws', name: 'Iron Jaws', branch: 'Snares', tier: 2, maxRank: 3, text: (r) => `Snares and thorns deal ${per(15)(r)} more damage.` },
+  { id: 'packLeader', name: 'Pack Leader', branch: 'Snares', tier: 3, maxRank: 3, text: (r) => `Hounds bite ${per(15)(r)} harder and run ${per(10)(r)} faster.` },
+  { id: 'huntersHide', name: "Hunter's Hide", branch: 'Snares', tier: 3, maxRank: 3, text: (r) => `+${per(10, '')(r)} armour.` },
+  {
+    id: 'apexPredator', name: 'Apex Predator', branch: 'Snares', tier: 4, maxRank: 1, keystone: true,
+    text: () => 'Only one enemy can be your quarry, but it takes twice the bonus damage. Every other enemy takes 15% less from you.',
+  },
+  // Night
+  { id: 'fleetFoot', name: 'Fleet Foot', branch: 'Night', tier: 1, maxRank: 3, text: (r) => `+${per(5)(r)} movement speed.` },
+  { id: 'evasion', name: 'Evasion', branch: 'Night', tier: 1, maxRank: 3, text: (r) => `${per(4)(r)} chance to evade a hit entirely.` },
+  { id: 'shadowstep', name: 'Shadowstep', branch: 'Night', tier: 2, maxRank: 2, text: (r) => `Your dodge roll recharges ${per(15)(r)} faster.` },
+  { id: 'nightBorn', name: 'Night-Born', branch: 'Night', tier: 2, maxRank: 3, text: (r) => `+${per(6)(r)} maximum health.` },
+  { id: 'tumblingShot', name: 'Tumbling Shot', branch: 'Night', tier: 3, maxRank: 2, text: (r) => `Dodging looses ${r > 1 ? 'two arrows' : 'an arrow'} at the nearest enemy for 80% weapon damage.` },
+  { id: 'nocturne', name: 'Nocturne', branch: 'Night', tier: 3, maxRank: 2, text: (r) => `${per(6)(r)} shorter cooldowns.` },
+  {
+    id: 'windrunner', name: 'Windrunner', branch: 'Night', tier: 4, maxRank: 1, keystone: true,
+    text: () => 'Your dodge roll recharges twice as fast and gives 15 Focus, but you take 25% more damage.',
+  },
+];
+
 export const PASSIVES: PassiveDef[] = [
   ...HOPLITE_PASSIVES.map((p) => ({ ...p, cls: 'hoplite' as const })),
   ...ORACLE_PASSIVES.map((p) => ({ ...p, cls: 'oracle' as const })),
   ...PSYCHOPOMP_PASSIVES.map((p) => ({ ...p, cls: 'psychopomp' as const })),
+  ...HUNTRESS_PASSIVES.map((p) => ({ ...p, cls: 'huntress' as const })),
 ];
 
 export const PASSIVE_BY_ID = Object.fromEntries(PASSIVES.map((p) => [p.id, p])) as Record<PassiveId, PassiveDef>;

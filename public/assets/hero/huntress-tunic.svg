@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-64 -112 128 176">
+<!-- Hero template: 128 x 176 units, the character stands on the origin (0,0) and faces up. Keep this viewBox so every part lines up. -->
+<defs><radialGradient id="cloth" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#9a7a52"/><stop offset=".55" stop-color="#6a4e32"/><stop offset="1" stop-color="#33241a"/></radialGradient><radialGradient id="skin" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#efd9c2"/><stop offset=".6" stop-color="#b58e72"/><stop offset="1" stop-color="#6a4e3e"/></radialGradient></defs>
+<ellipse rx="21" ry="13" fill="url(#cloth)"/>
+<path d="M-14 -10 L14 10" stroke="#3a2618" stroke-width="3" stroke-linecap="round"/>
+<g fill="none" stroke="#2a1c12" stroke-width="1" stroke-linecap="round" opacity=".55"><path d="M-12 -6 Q-8 2 -10 10"/><path d="M6 -10 Q9 0 6 10"/></g>
+<!-- Left arm reaches forward to the bow grip, right arm draws the string back. -->
+<g fill="none" stroke-linecap="round"><path d="M-15 -5 Q-4 -24 10 -40" stroke="#8a6a54" stroke-width="7.5"/><path d="M-15 -5 Q-4 -24 10 -40" stroke="#d2b096" stroke-width="5"/>
+<path d="M16 -5 Q20 -16 14 -27" stroke="#8a6a54" stroke-width="7.5"/><path d="M16 -5 Q20 -16 14 -27" stroke="#d2b096" stroke-width="5"/></g>
+<circle cx="11.5" cy="-43" r="4" fill="url(#skin)"/><circle cx="12.5" cy="-28.5" r="3.6" fill="url(#skin)"/>
+</svg>

@@ -28,9 +28,15 @@ export const ART: ArtEntry[] = [
   { key: 'psychopomp-tunic', file: 'hero/psychopomp-tunic.svg', w: 128, h: 176 },
   { key: 'psychopomp-torch', file: 'hero/psychopomp-torch.svg', w: 128, h: 176 },
   { key: 'psychopomp-hood', file: 'hero/psychopomp-hood.svg', w: 128, h: 176 },
+  { key: 'huntress-bow', file: 'hero/huntress-bow.svg', w: 128, h: 176 },
+  { key: 'huntress-cloak', file: 'hero/huntress-cloak.svg', w: 128, h: 176 },
+  { key: 'huntress-tunic', file: 'hero/huntress-tunic.svg', w: 128, h: 176 },
+  { key: 'huntress-quiver', file: 'hero/huntress-quiver.svg', w: 128, h: 176 },
+  { key: 'huntress-hair', file: 'hero/huntress-hair.svg', w: 128, h: 176 },
   { key: 'shade', file: 'enemies/shade.svg', w: 80, h: 80 },
   { key: 'bone-hoplite', file: 'enemies/bone-hoplite.svg', w: 80, h: 80 },
   { key: 'lampad', file: 'enemies/lampad.svg', w: 80, h: 80 },
+  { key: 'hound', file: 'allies/hound.svg', w: 80, h: 80 },
   { key: 'column', file: 'props/column.svg', w: 64, h: 64 },
 ];
 

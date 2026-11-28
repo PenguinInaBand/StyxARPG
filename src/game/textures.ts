@@ -156,6 +156,20 @@ export function makeTextures(scene: Phaser.Scene) {
     tex.refresh();
   }
 
+  // Huntress's arrow, facing up: silver head, dark shaft, grey-blue fletching.
+  {
+    const { tex, ctx } = canvas(scene, 'arrow', 8, 44);
+    const g = ctx.createLinearGradient(2.5, 0, 5.5, 0);
+    g.addColorStop(0, '#2a1c12'); g.addColorStop(0.5, '#8a6a48'); g.addColorStop(1, '#1e140c');
+    ctx.fillStyle = g; ctx.fillRect(3, 8, 2, 34);
+    ctx.fillStyle = '#e4e9f4';
+    ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(7, 9); ctx.lineTo(1, 9); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#8b9bc2';
+    ctx.beginPath(); ctx.moveTo(3, 33); ctx.lineTo(0, 42); ctx.lineTo(3, 40); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(5, 33); ctx.lineTo(8, 42); ctx.lineTo(5, 40); ctx.closePath(); ctx.fill();
+    tex.refresh();
+  }
+
   // Styx wave, facing up.
   {
     const { tex, ctx } = canvas(scene, 'wave', 120, 48);
