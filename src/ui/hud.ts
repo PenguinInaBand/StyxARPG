@@ -1,6 +1,6 @@
 import { RARITY, STATS, type Slot, type StatKey } from '../data/items';
 import { BAR_SLOTS, SKILLS, SKILL_BY_ID, type BarSlot, type BranchId, type SkillId } from '../data/skills';
-import { BRANCHES, NODE_BY_ID, PASSIVES, PASSIVE_BY_ID, TIER_POINTS, resetCost, type NodeId, type PassiveId } from '../data/tree';
+import { BRANCHES, NODE_BY_ID, PASSIVES, PASSIVE_BY_ID, TIER_LEVELS, resetCost, type NodeId, type PassiveId } from '../data/tree';
 import type { GameScene } from '../game/GameScene';
 import { bossHud } from '../game/boss';
 import { buyPrice, itemStats, salvageValue, type Item, type SortMode } from '../game/items';
@@ -54,6 +54,18 @@ const ICONS: Record<SkillId, string> = {
   shadowCloak: '<path d="M12 2.5 C7 6 5 11 6 21 L12 18 L18 21 C19 11 17 6 12 2.5Z" fill="#2a2438" stroke="#8b9bc2" stroke-width="1.5"/><circle cx="10" cy="10" r="1.1" fill="#d8e2ec"/><circle cx="14" cy="10" r="1.1" fill="#d8e2ec"/>',
   arrowWheel: '<g stroke="#d8e2ec" stroke-width="1.6" stroke-linecap="round"><path d="M12 12 L12 2.5 M12 12 L21.5 12 M12 12 L12 21.5 M12 12 L2.5 12 M12 12 L18.7 5.3 M12 12 L18.7 18.7 M12 12 L5.3 18.7 M12 12 L5.3 5.3"/></g><circle cx="12" cy="12" r="3" fill="#8b9bc2"/>',
   nightHunt: '<path d="M14 2.5 A9.5 9.5 0 1 0 21.5 15 A7.5 7.5 0 1 1 14 2.5Z" fill="#2a2438" stroke="#8b9bc2" stroke-width="1.3"/><path d="M5 19 L19 5" stroke="#d8e2ec" stroke-width="2" stroke-linecap="round"/><path d="M8 20 L20 8" stroke="#d8e2ec" stroke-width="1.1" stroke-linecap="round" opacity=".6"/>',
+  shieldRim: '<path d="M4 15 A9 9 0 0 1 20 15" fill="none" stroke="#f0dcae" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17" r="3" fill="#d6a24e"/><path d="M3 9 L6 11 M21 9 L18 11 M12 4 V7" stroke="#f0d189" stroke-width="1.6" stroke-linecap="round"/>',
+  cleave: '<path d="M4 20 L14 10" stroke="#a99282" stroke-width="2" stroke-linecap="round"/><path d="M12 4 Q21 3 21 12 Q17 9 12 11Z" fill="#f0dcae"/><path d="M3 9 Q7 4 12 3" fill="none" stroke="#e07a55" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 2"/>',
+  poleVault: '<path d="M4 21 L13 6" stroke="#f0dcae" stroke-width="1.8" stroke-linecap="round"/><path d="M13 6 Q17 1 21 9" fill="none" stroke="#d6a24e" stroke-width="1.8" stroke-dasharray="2.5 2" stroke-linecap="round"/><path d="M18 9 L21 9 L21 6" fill="none" stroke="#d6a24e" stroke-width="1.6"/><path d="M2 21 H8" stroke="#a99282" stroke-width="1.6"/>',
+  staticArc: '<path d="M3 18 L8 12 L6 10 L12 5" fill="none" stroke="#e6f3ff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/><path d="M12 5 L15 11 L13 12 L20 17" fill="none" stroke="#bfe3ff" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="12" cy="5" r="1.8" fill="#bfe3ff"/><circle cx="20" cy="17" r="1.6" fill="#bfe3ff"/>',
+  fateNeedle: '<path d="M4 20 L19 5" stroke="#e6e2ff" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="6.5" cy="17.5" rx="1.2" ry="2.4" transform="rotate(45 6.5 17.5)" fill="none" stroke="#d9d4ff" stroke-width="1.2"/><path d="M6 18 Q12 22 20 16" fill="none" stroke="#e07a55" stroke-width="1.2"/><circle cx="19" cy="5" r="2.6" fill="none" stroke="#d9d4ff" stroke-width="1.2"/>',
+  sunstep: '<circle cx="17" cy="8" r="4" fill="#ffd27a"/><circle cx="6" cy="17" r="2.5" fill="none" stroke="#ffd27a" stroke-width="1.4" stroke-dasharray="2 1.5"/><path d="M8 15 L13.5 10.5" stroke="#fff1c2" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="2.5 2"/><path d="M17 1.5 V3 M23 8 H21.5 M21.5 3.5 L20.3 4.7" stroke="#ffd27a" stroke-width="1.5" stroke-linecap="round"/>',
+  soulLash: '<path d="M4 20 L10 10" stroke="#a99282" stroke-width="2" stroke-linecap="round"/><path d="M10 10 Q14 2 20 6 Q16 7 15 11 Q19 12 21 17" fill="none" stroke="#9fd9c6" stroke-width="1.8" stroke-linecap="round"/><circle cx="10" cy="10" r="1.8" fill="#e6efe9"/>',
+  siphon: '<circle cx="16" cy="8" r="4" fill="#e6efe9" opacity=".85"/><path d="M13 11 Q8 13 6 19" fill="none" stroke="#e07a55" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="2.5 2"/><path d="M3.5 17 L6 20 L8.5 17" fill="none" stroke="#e07a55" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  riverGlide: '<path d="M2 15 Q6 11 10 15 T18 15 T23 13" fill="none" stroke="#9fd9c6" stroke-width="2" stroke-linecap="round"/><path d="M2 20 Q6 16 10 20 T18 20" fill="none" stroke="#1d3d37" stroke-width="2" stroke-linecap="round"/><path d="M14 5 L20 9 L14 12" fill="none" stroke="#e6efe9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 9 H18" stroke="#e6efe9" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2.5 2"/>',
+  barbedShot: '<path d="M4 20 L19 5" stroke="#c89344" stroke-width="1.8" stroke-linecap="round"/><path d="M19 5 L14.5 6 L18 9.5Z" fill="#f0d189"/><path d="M12 12 L10 9 M14 10 L12 7 M10 14 L8 11" stroke="#f0d189" stroke-width="1.3" stroke-linecap="round"/><circle cx="17" cy="17" r="1.4" fill="#b2442a"/><circle cx="20" cy="20" r="1" fill="#b2442a"/>',
+  moonKnives: '<g fill="#d8e2ec"><path d="M12 2 L13.5 11 L12 13 L10.5 11Z"/><path d="M4 5 L8.5 12.5 L8 15 L6.5 12.5Z"/><path d="M20 5 L17.5 12.5 L16 15 L15.5 12.5Z"/></g><path d="M12 13 V19 M8 15 L6 20 M16 15 L18 20" stroke="#8b9bc2" stroke-width="1.6" stroke-linecap="round"/>',
+  aimedShot: '<circle cx="12" cy="12" r="8" fill="none" stroke="#f4e3c0" stroke-width="1.4"/><circle cx="12" cy="12" r="1.6" fill="#e07a55"/><path d="M2 12 H7 M17 12 H22 M12 2 V7 M12 17 V22" stroke="#f4e3c0" stroke-width="1.6" stroke-linecap="round"/>',
   bloodlust: '<path d="M12 2.5 C16 8.5 18.5 11.5 18.5 15 A6.5 6.5 0 0 1 5.5 15 C5.5 11.5 8 8.5 12 2.5Z" fill="#b2442a" stroke="#f0a58c" stroke-width="1.4"/><path d="M9 15.5 A3 3 0 0 0 12 18.5" fill="none" stroke="#ffd9cc" stroke-width="1.4" stroke-linecap="round"/>',
 };
 
@@ -142,7 +154,7 @@ export class Hud {
     this.slots = [];
     const p = this.scene.player;
     for (const key of ['LMB', ...BAR_SLOTS] as const) {
-      const id = key === 'LMB' ? p.info.primary : p.loadout[key];
+      const id = key === 'LMB' ? p.basic : p.loadout[key];
       const s = id ? SKILL_BY_ID[id] : null;
       const el = document.createElement('div');
       el.className = `slot${s ? '' : ' empty'}`;
@@ -175,7 +187,7 @@ export class Hud {
     $('draughts').textContent = `${p.draughts}`;
     const toll = $('toll');
     toll.hidden = !p.hasUnique('ferrymanObol');
-    toll.textContent = p.empoweredThrust ? `Toll paid: your next ${SKILL_BY_ID[p.info.primary].name} parts the Styx` : `Toll coins ${p.tollCoins} / ${TOLL_MAX} · +${p.tollCoins * 6}% damage`;
+    toll.textContent = p.empoweredThrust ? `Toll paid: your next ${SKILL_BY_ID[p.basic].name} parts the Styx` : `Toll coins ${p.tollCoins} / ${TOLL_MAX} · +${p.tollCoins * 6}% damage`;
     const buffs = [
       p.warcry > 0 ? `<span class="buff">War Cry · ${p.warcry.toFixed(1)}s</span>` : '',
       p.aspis > 0 ? `<span class="buff">Aspis raised · ${p.aspis.toFixed(1)}s</span>` : '',
@@ -203,7 +215,7 @@ export class Hud {
     badge.hidden = free <= 0;
     badge.textContent = `${free}`;
     for (const ui of this.slots) {
-      const id = ui.key === 'LMB' ? p.info.primary : p.loadout[ui.key];
+      const id = ui.key === 'LMB' ? p.basic : p.loadout[ui.key];
       if (!id) continue;
       const s = SKILL_BY_ID[id];
       const cd = p.cooldowns[s.id];
@@ -252,7 +264,7 @@ export class Hud {
 
   flashSkill(id: SkillId) {
     const p = this.scene.player;
-    const ui = this.slots.find((u) => (u.key === 'LMB' ? p.info.primary : p.loadout[u.key]) === id);
+    const ui = this.slots.find((u) => (u.key === 'LMB' ? p.basic : p.loadout[u.key]) === id);
     if (!ui) return;
     ui.el.classList.remove('denied');
     void ui.el.offsetWidth;
@@ -497,7 +509,8 @@ export class Hud {
     const p = this.scene.player;
     const s = SKILL_BY_ID[id];
     const rank = p.rank(id);
-    const meta = [s.cost ? `${this.scene.skillCost(s.id)} ${p.info.resource}` : null, s.cooldown >= 2 ? `${s.cooldown}s cooldown` : null, `${s.branch} · tier ${ROMAN[s.tier - 1]}`].filter(Boolean).join(' · ');
+    const place = s.basic ? `${s.branch} · basic attack · free` : `${s.branch} · tier ${ROMAN[s.tier - 1]}`;
+    const meta = [s.mobility ? 'Mobility' : null, s.cost ? `${this.scene.skillCost(s.id)} ${p.info.resource}` : null, s.cooldown >= 2 ? `${this.scene.cooldownTotal(s.id).toFixed(1).replace(/\.0$/, '')}s cooldown` : null, place].filter(Boolean).join(' · ');
     const chosen = p.upgrade(id);
     const ups = s.upgrades.map((u, i) => {
       const cls = chosen === undefined ? '' : chosen === i ? ' class="on"' : ' class="off"';
@@ -561,7 +574,7 @@ export class Hud {
     const row = $('treeBar');
     row.innerHTML = '';
     for (const key of ['LMB', ...BAR_SLOTS] as const) {
-      const id = key === 'LMB' ? p.info.primary : p.loadout[key];
+      const id = key === 'LMB' ? p.basic : p.loadout[key];
       const el = document.createElement('div');
       el.className = `tslot${id ? '' : ' empty'}${key === 'LMB' ? ' locked' : ''}`;
       el.innerHTML = (id ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg>` : '') + `<span class="key">${key}</span>`;
@@ -575,7 +588,7 @@ export class Hud {
         });
         el.addEventListener('contextmenu', (ev) => { ev.preventDefault(); this.scene.assignSlot(key, null); this.hideTooltip(); });
       }
-      this.tip(el, () => id ? this.skillTooltip(id, key, key === 'LMB' ? `Left click is always ${SKILL_BY_ID[p.info.primary].name}.` : 'Right-click to clear this slot.') : this.emptySlotTooltip(key));
+      this.tip(el, () => id ? this.skillTooltip(id, key, key === 'LMB' ? 'Left click is your basic attack. Pick another in the Basic row below.' : 'Right-click to clear this slot.') : this.emptySlotTooltip(key));
       row.appendChild(el);
     }
 
@@ -584,18 +597,42 @@ export class Hud {
     grid.appendChild(document.createElement('div'));
     const branches = BRANCHES.filter((b) => b.cls === p.cls);
     for (const b of branches) {
-      const spent = Object.entries(p.ranks).filter(([k]) => NODE_BY_ID[k as NodeId]?.branch === b.id).reduce((a, [k, v]) => a + (v ?? 0) - (k === p.info.primary ? 1 : 0), 0)
+      const spent = Object.entries(p.ranks).filter(([k]) => NODE_BY_ID[k as NodeId]?.branch === b.id).reduce((a, [k, v]) => a + (v ?? 0) - (k === p.basic ? 1 : 0), 0)
         + Object.keys(p.upgrades).filter((k) => SKILL_BY_ID[k as SkillId].branch === b.id).length;
       const head = document.createElement('div');
       head.className = 'bhead';
       head.innerHTML = `<span class="bglyph"><svg viewBox="0 0 24 24">${BRANCH_GLYPH[b.id]}</svg></span><div><h3>${b.id}</h3><span>${b.focus} · ${spent} points</span></div>`;
       grid.appendChild(head);
     }
+    // Basic attacks first: one per branch, and the hero has exactly one picked.
+    const basicLabel = document.createElement('div');
+    basicLabel.className = 'tier open basicrow';
+    basicLabel.innerHTML = '<b>&#x2726;</b><span>Basic</span>';
+    grid.appendChild(basicLabel);
+    for (const b of branches) {
+      const skill = SKILLS.find((x) => x.branch === b.id && x.tier === 0 && x.basic)!;
+      const picked = skill.id === p.basic;
+      const cell = document.createElement('div');
+      cell.className = `tcell basic${picked ? ' picked' : ''}`;
+      const left = document.createElement('div');
+      left.className = 'acol';
+      left.appendChild(this.activeNode(skill.id));
+      const chips = document.createElement('div');
+      chips.className = 'chips';
+      skill.upgrades.forEach((u, i) => chips.appendChild(this.upgradeChip(skill.id, i as 0 | 1, u.name)));
+      left.appendChild(chips);
+      const right = document.createElement('div');
+      right.className = 'pcol';
+      right.innerHTML = `<span class="bname">${skill.name}</span><span class="btag">${picked ? 'On left click' : 'Click to pick'}</span>`;
+      cell.append(left, right);
+      grid.appendChild(cell);
+    }
     for (let tier = 1; tier <= 4; tier++) {
       const open = p.tierOpen(tier);
       const label = document.createElement('div');
       label.className = `tier${open ? ' open' : ''}`;
-      label.innerHTML = `<b>${ROMAN[tier - 1]}</b><span>${TIER_POINTS[tier - 1] ? `${TIER_POINTS[tier - 1]} pts` : 'Open'}</span>`;
+      label.innerHTML = `<b>${ROMAN[tier - 1]}</b><span>${open ? 'Open' : `Level ${TIER_LEVELS[tier]}`}</span>`;
+      label.title = open ? `Tier ${ROMAN[tier - 1]} is open` : `Opens at level ${TIER_LEVELS[tier]}`;
       grid.appendChild(label);
       for (const b of branches) {
         const cell = document.createElement('div');
@@ -636,18 +673,29 @@ export class Hud {
 
   private activeNode(id: SkillId) {
     const st = this.nodeState(id);
+    const def = SKILL_BY_ID[id];
+    const p = this.scene.player;
     const el = document.createElement('button');
     el.type = 'button';
-    el.className = `node active${st.learned ? ' learned' : ''}${st.can ? ' can' : ''}${st.rank >= st.max ? ' max' : ''}`;
+    const pickable = def.basic && id !== p.basic;
+    el.className = `node active${st.learned ? ' learned' : ''}${st.can || pickable ? ' can' : ''}${st.rank >= st.max ? ' max' : ''}${def.basic ? ' basic' : ''}${def.mobility ? ' mobility' : ''}`;
     el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg>${this.pips(st.rank, st.max)}`;
     el.setAttribute('aria-label', `${SKILL_BY_ID[id].name}, rank ${st.rank} of ${st.max}`);
     el.addEventListener('click', () => { this.scene.learnNode(id); this.hideTooltip(); });
-    if (st.learned) {
+    if (st.learned && !def.basic) {
       el.draggable = true;
       el.addEventListener('dragstart', (ev) => { ev.dataTransfer?.setData('text/skill', id); this.hideTooltip(); });
     }
-    const hint = st.can ? `Click to ${st.learned ? 'add a rank' : 'learn'}.${st.learned ? ' Drag it onto the bar above to place it.' : ''}`
-      : `${st.why}.${st.learned ? ' Drag it onto the bar above to place it.' : ''}`;
+    let hint: string;
+    if (pickable) {
+      const back = p.rank(p.basic) - 1 + (p.upgrade(p.basic) !== undefined ? 1 : 0);
+      hint = `Click to make this your basic attack instead of ${SKILL_BY_ID[p.basic].name}. Switching is free${back ? `, and the ${back} point${back > 1 ? 's' : ''} in ${SKILL_BY_ID[p.basic].name} come back` : ''}.`;
+    } else if (def.basic) {
+      hint = `Your basic attack, on left click. It costs nothing to use. ${st.can ? 'Click to add a rank.' : `${st.why}.`}`;
+    } else {
+      hint = st.can ? `Click to ${st.learned ? 'add a rank' : 'learn'}.${st.learned ? ' Drag it onto the bar above to place it.' : ''}`
+        : `${st.why}.${st.learned ? ' Drag it onto the bar above to place it.' : ''}`;
+    }
     this.tip(el, () => this.skillTooltip(id, undefined, hint));
     return el;
   }

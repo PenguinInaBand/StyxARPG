@@ -25,7 +25,8 @@ export interface SaveData {
   /** Bosses this hero has beaten. Missing in saves from before Charon. */
   bosses?: { charon?: number };
   /** Missing in saves made before the skill tree. */
-  tree?: { ranks: Partial<Record<NodeId, number>>; upgrades: Partial<Record<SkillId, 0 | 1>>; loadout: Record<BarSlot, SkillId | null> };
+  /** basic is missing in saves from before basic attacks, which keep the class's original left-click skill. */
+  tree?: { ranks: Partial<Record<NodeId, number>>; upgrades: Partial<Record<SkillId, 0 | 1>>; loadout: Record<BarSlot, SkillId | null>; basic?: SkillId };
 }
 
 export function loadSave(cls: ClassId): SaveData | null {
