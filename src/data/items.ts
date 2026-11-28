@@ -76,7 +76,18 @@ export type UniquePower =
   | 'dory300' | 'ferrySandals' | 'ferrymanObol' | 'leonidasAspis'
   | 'laurelDelphi' | 'boltZeus' | 'spindleClotho' | 'mantleHelios' | 'eyeGraeae'
   | 'torchHecate' | 'coinPersephone' | 'kerykeionHermes' | 'maskThanatos' | 'shroudAsphodel'
-  | 'bowArtemis' | 'quiverOrion' | 'veilNyx' | 'collarCerberus' | 'sandalsAtalanta';
+  | 'bowArtemis' | 'quiverOrion' | 'veilNyx' | 'collarCerberus' | 'sandalsAtalanta'
+  // Anyone
+  | 'bracersHeracles' | 'ringGyges' | 'fleeceColchis' | 'greavesAchilles' | 'signetMidas' | 'helmHades'
+  | 'eyeNemesis' | 'talaria' | 'ringPrometheus'
+  // Hoplite
+  | 'crestHector' | 'pelianAsh' | 'thoraxAjax' | 'bracersAres' | 'greavesPhalanx' | 'aegisMedusa'
+  // Oracle
+  | 'lyreApollo' | 'robePythia' | 'staffAsclepius' | 'sandalsIris' | 'ringCassandra'
+  // Psychopomp
+  | 'lanternFerryman' | 'ringOrpheus' | 'wreathLethe' | 'bracersErebus' | 'wandMorpheus'
+  // Huntress
+  | 'bowHeracles' | 'quiverApollo' | 'antlersHind' | 'bracersCallisto' | 'ringActaeon';
 
 export interface UniqueDef {
   id: UniquePower;
@@ -206,6 +217,191 @@ export const UNIQUES: UniqueDef[] = [
     stats: { moveSpeed: 0.08, attackSpeed: 0.05, armor: 5 },
     power: 'Arrows you loose while moving deal 30% more damage, and every kill makes your dodge roll ready again.',
     flavor: '"She lost one race, and only to gold."',
+  },
+  // Anyone
+  {
+    id: 'bracersHeracles', name: 'Bracers of Heracles', type: 'bracers',
+    stats: { damagePct: 0.1, armor: 6, attackSpeed: 0.05 },
+    power: 'Every 10th hit you land shakes the ground around you for 250% weapon damage, knocking enemies back.',
+    flavor: '"Twelve labours, and he never once sat down."',
+  },
+  {
+    id: 'ringGyges', name: 'Ring of Gyges', type: 'ring',
+    stats: { crit: 0.04, critDmg: 0.2, moveSpeed: 0.04 },
+    power: 'Once you go 3 seconds without being hit, your next hit is critical and deals double damage.',
+    flavor: '"Turn the bezel inward, and no one sees what you do."',
+  },
+  {
+    id: 'fleeceColchis', name: 'Golden Fleece of Colchis', type: 'breastplate',
+    stats: { armor: 12, maxHealth: 40, cdr: 0.04 },
+    power: 'When a hit leaves you below 30% health, or would kill you, the Fleece heals you to 60% and makes you untouchable for 1.5 seconds. Once a minute.',
+    flavor: '"Fifty heroes rowed to the edge of the world for it."',
+  },
+  {
+    id: 'greavesAchilles', name: 'Greaves of Achilles', type: 'greaves',
+    stats: { armor: 10, maxHealth: 20, damagePct: 0.06 },
+    power: 'You take 30% less damage from every hit, but hits from behind you deal 50% more.',
+    flavor: '"Dipped in the Styx, all but the heel."',
+  },
+  {
+    id: 'signetMidas', name: 'Signet of Midas', type: 'ring',
+    stats: { damagePct: 0.06, maxHealth: 15, valorPerHit: 1 },
+    power: 'Every 100 obols you carry gives +1% damage, up to +40%. Enemies drop 30% more obols.',
+    flavor: '"He was very rich for a very short time."',
+  },
+  {
+    id: 'helmHades', name: 'Helm of Darkness', type: 'helmet',
+    stats: { armor: 8, maxHealth: 20, crit: 0.03 },
+    power: 'A dodge roll hides you in darkness: nothing can hit you for 1.5 seconds, and your next hit deals triple damage. Once every 8 seconds.',
+    flavor: '"Forged by the Cyclopes for the lord of the dead."',
+  },
+  {
+    id: 'eyeNemesis', name: 'Eye of Nemesis', type: 'amulet',
+    stats: { damagePct: 0.08, armor: 8, maxHealth: 20 },
+    power: 'An enemy that hits you is marked for vengeance for 6 seconds. You deal 50% more damage to it, and killing it heals you for 8% of your health.',
+    flavor: '"Nothing is forgotten. Nothing goes unpaid."',
+  },
+  {
+    id: 'talaria', name: 'Talaria', type: 'sandals',
+    stats: { moveSpeed: 0.1, cdr: 0.04, armor: 4 },
+    power: 'Your dodge roll carries you 60% farther, recharges 40% faster, and cuts every enemy you pass through for 120% weapon damage.',
+    flavor: '"Winged sandals, and the god who wore them never walked."',
+  },
+  {
+    id: 'ringPrometheus', name: 'Ring of Prometheus', type: 'ring',
+    stats: { crit: 0.05, damagePct: 0.06, maxHealth: 12 },
+    power: 'Your critical hits set enemies alight, burning them for 60% of the hit over 3 seconds.',
+    flavor: '"A link of his chain, set with a stone of the Caucasus."',
+  },
+  // Hoplite
+  {
+    id: 'crestHector', cls: 'hoplite', name: 'Crest of Hector', type: 'helmet',
+    stats: { armor: 10, block: 0.05, maxHealth: 20 },
+    power: 'Each block charges the crest. At 5 charges, your next hit bursts in a ring of bronze around you for 400% weapon damage.',
+    flavor: '"Breaker of horses, wall of Troy."',
+  },
+  {
+    id: 'pelianAsh', cls: 'hoplite', name: 'Pelian Ash', type: 'spear',
+    stats: { damage: 6, critDmg: 0.25, valorPerHit: 2 },
+    power: 'You deal 80% more damage to enemies below 35% health, and every kill gives back 10 Valor.',
+    flavor: '"Only Achilles could lift it."',
+  },
+  {
+    id: 'thoraxAjax', cls: 'hoplite', name: 'Thorax of Ajax', type: 'breastplate',
+    stats: { armor: 16, maxHealth: 35, block: 0.04 },
+    power: 'While you stand still you take 30% less damage, and every block heals you for 3% of your health.',
+    flavor: '"The bulwark of the Achaeans did not step back."',
+  },
+  {
+    id: 'bracersAres', cls: 'hoplite', name: 'Bracers of Ares', type: 'bracers',
+    stats: { damagePct: 0.1, attackSpeed: 0.06, maxHealth: 15 },
+    power: 'Every 50 Valor you spend sends you into a frenzy: +30% damage and +30% attack speed for 5 seconds.',
+    flavor: '"Hateful to the other gods, and he liked it that way."',
+  },
+  {
+    id: 'greavesPhalanx', cls: 'hoplite', name: 'Greaves of the Phalanx', type: 'greaves',
+    stats: { armor: 10, block: 0.04, maxHealth: 20 },
+    power: 'Every enemy within reach of your shield adds 4% block chance, up to +24%, past the usual limit.',
+    flavor: '"Shoulder to shoulder, shield over brother."',
+  },
+  {
+    id: 'aegisMedusa', cls: 'hoplite', name: 'Aegis of Medusa', type: 'shield',
+    stats: { block: 0.08, armor: 12, damagePct: 0.06 },
+    power: 'Blocking a hit turns the attacker to stone for 2 seconds. You deal 40% more damage to enemies that are stunned.',
+    flavor: '"Even dead, she is the last thing they see."',
+  },
+  // Oracle
+  {
+    id: 'lyreApollo', cls: 'oracle', name: 'Lyre of Apollo', type: 'censer',
+    stats: { damagePct: 0.1, cdr: 0.06, crit: 0.03 },
+    power: 'Every third skill you cast, other than your basic attack, plays again a moment later for free.',
+    flavor: '"The god of prophecy keeps time."',
+  },
+  {
+    id: 'robePythia', cls: 'oracle', name: 'Robe of the Pythia', type: 'breastplate',
+    stats: { armor: 10, maxHealth: 30, cdr: 0.05 },
+    power: 'Above 80 Insight you take 25% less damage and deal 20% more. Casting from above 80 Insight bursts in light around you for 200% weapon damage, at most every 3 seconds.',
+    flavor: '"She breathed the vapours, and the god breathed through her."',
+  },
+  {
+    id: 'staffAsclepius', cls: 'oracle', name: 'Staff of Asclepius', type: 'staff',
+    stats: { damage: 6, maxHealth: 20, cdr: 0.05 },
+    power: 'Your burns heal you for 20% of the damage they deal, and an enemy that dies burning passes its fire to every enemy near it.',
+    flavor: '"One serpent, one staff. He raised the dead, and Zeus struck him for it."',
+  },
+  {
+    id: 'sandalsIris', cls: 'oracle', name: 'Sandals of Iris', type: 'sandals',
+    stats: { moveSpeed: 0.08, crit: 0.03, cdr: 0.04 },
+    power: 'Every dodge roll throws lightning at up to 5 nearby enemies, each bolt dealing 100% weapon damage.',
+    flavor: '"The rainbow is a road, and she runs it."',
+  },
+  {
+    id: 'ringCassandra', cls: 'oracle', name: 'Ring of Cassandra', type: 'ring',
+    stats: { critDmg: 0.2, damagePct: 0.06, maxHealth: 12 },
+    power: 'Enemies you hit are doomed: 3 seconds after your first hit, they take 40% of everything you dealt them in that time again.',
+    flavor: '"She told them. No one ever listens."',
+  },
+  // Psychopomp
+  {
+    id: 'lanternFerryman', cls: 'psychopomp', name: 'Lantern of the Ferryman', type: 'torch',
+    stats: { damagePct: 0.1, maxHealth: 25, cdr: 0.04 },
+    power: 'When one of your summons dies or fades, it bursts in soulfire for 180% weapon damage and lays 2 curses on everything nearby.',
+    flavor: '"His light is the last the dead will need."',
+  },
+  {
+    id: 'ringOrpheus', cls: 'psychopomp', name: 'Ring of Orpheus', type: 'ring',
+    stats: { damagePct: 0.1, crit: 0.03, maxHealth: 15 },
+    power: 'While you have no summons, every hit you land curses the enemy, and you drain 5% of the damage as health.',
+    flavor: '"He walked out alone, and did not look back."',
+  },
+  {
+    id: 'wreathLethe', cls: 'psychopomp', name: 'Wreath of Lethe', type: 'helmet',
+    stats: { armor: 8, maxHealth: 20, damagePct: 0.06 },
+    power: 'Curses stack to 10 instead of 5. An enemy that reaches 10 forgets everything: it takes 400% weapon damage and the curse is spent.',
+    flavor: '"Drink, and remember nothing of the sun."',
+  },
+  {
+    id: 'bracersErebus', cls: 'psychopomp', name: 'Bracers of Erebus', type: 'bracers',
+    stats: { armor: 6, maxHealth: 20, attackSpeed: 0.05 },
+    power: 'Your summons drain for you: you heal for 15% of the damage they deal. Your summons deal 20% more damage.',
+    flavor: '"Darkness, firstborn of Chaos, feeds on what it touches."',
+  },
+  {
+    id: 'wandMorpheus', cls: 'psychopomp', name: 'Wand of Morpheus', type: 'kerykeion',
+    stats: { damage: 6, cdr: 0.05, maxHealth: 15 },
+    power: 'Enemies near your summons grow drowsy: they move and attack 35% slower and take 20% more damage.',
+    flavor: '"Poppy and black water, and then sleep."',
+  },
+  // Huntress
+  {
+    id: 'bowHeracles', cls: 'huntress', name: 'Bow of Heracles', type: 'bow',
+    stats: { damage: 6, crit: 0.04, critDmg: 0.2 },
+    power: 'Your critical hits poison with the Hydra\'s blood: 80% of the hit over 4 seconds, and the venom stacks.',
+    flavor: '"Its arrows were dipped once, and killed for a thousand years."',
+  },
+  {
+    id: 'quiverApollo', cls: 'huntress', name: 'Quiver of Apollo', type: 'quiver',
+    stats: { damagePct: 0.08, crit: 0.04, critDmg: 0.15 },
+    power: 'Your next hit deals 30% more for every second since your last one, up to +150%.',
+    flavor: '"Far-shooter. He is never in a hurry."',
+  },
+  {
+    id: 'antlersHind', cls: 'huntress', name: 'Antlers of the Ceryneian Hind', type: 'helmet',
+    stats: { armor: 8, moveSpeed: 0.05, crit: 0.03 },
+    power: 'While moving you slip 20% of hits. Every enemy close to you makes you 4% faster, up to +24%.',
+    flavor: '"Heracles chased her for a whole year."',
+  },
+  {
+    id: 'bracersCallisto', cls: 'huntress', name: 'Bracers of Callisto', type: 'bracers',
+    stats: { damagePct: 0.08, attackSpeed: 0.05, armor: 5 },
+    power: 'Your hits on enemies more than 350 paces away are always critical.',
+    flavor: '"She hunts among the stars now, and never sets."',
+  },
+  {
+    id: 'ringActaeon', cls: 'huntress', name: 'Ring of Actaeon', type: 'ring',
+    stats: { maxHealth: 15, attackSpeed: 0.05, damagePct: 0.06 },
+    power: 'Every 5th kill calls a hound of Artemis to your side for 12 seconds.',
+    flavor: '"He saw what he should not have, and his own pack did the rest."',
   },
 ];
 

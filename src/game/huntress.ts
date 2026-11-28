@@ -344,7 +344,7 @@ export function castHuntress(s: GameScene, id: SkillId, angle: number, dmg: numb
 
 // ------------------------------------------------------------------ hounds
 
-function addHound(s: GameScene, x: number, y: number, dmg: number) {
+export function addHound(s: GameScene, x: number, y: number, dmg: number) {
   const sprite = s.add.image(x, y, 'hound').setScale(0.9 / ART_RES).setDepth(DEPTH.enemies).setAlpha(0);
   s.tweens.add({ targets: sprite, alpha: 1, duration: 250 });
   s.hounds.push({ x, y, life: 12, dmg, atk: Math.random() * 0.3, speed: 330 * (1 + 0.1 * s.sr('packLeader')), facing: -Math.PI / 2, sprite, alive: true });

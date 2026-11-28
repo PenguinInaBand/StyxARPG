@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { ART_RES } from '../data/art';
 import { SKILL_BY_ID, rankScale, type SkillId } from '../data/skills';
 import { DEPTH, type DamageOpts, type Enemy, type GameScene } from './GameScene';
+import { curseCap, onCurseFull, onSummonGone, onSummonHit, summonDamageMult } from './uniques';
 
 // The Psychopomp's skills: Shades (summoned dead), Styx (river curses) and Asphodel (draining life).
 // GameScene handles the shared parts (projectiles, damage, enemies); this file holds what only the Psychopomp does.
@@ -51,7 +52,6 @@ export interface PZone {
 export interface Curse { stacks: number; per: number; ticks: number; timer: number }
 export interface Drain { per: number; ticks: number; timer: number }
 
-const MAX_CURSE = 5;
 
 const alive = (s: GameScene) => s.enemies.filter((e) => e.alive);
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y);
@@ -75,9 +75,12 @@ export function curse(s: GameScene, e: Enemy, n = 1) {
   const st = s.player.stats;
   const per = (st.weaponDamage * 0.4 / 8) * (s.up('styxTouch', 0) ? 1.7 : 1) * (1 + 0.15 * s.sr('blackWater'));
   if (!e.curse) e.curse = { stacks: 0, per, ticks: 8, timer: 0.5 };
-  e.curse.stacks = Math.min(MAX_CURSE, e.curse.stacks + n);
+  const cap = curseCap(s);
+  const was = e.curse.stacks;
+  e.curse.stacks = Math.min(cap, e.curse.stacks + n);
   e.curse.per = Math.max(e.curse.per, per);
   e.curse.ticks = 8;
+  if (was < cap && e.curse.stacks >= cap) onCurseFull(s, e);
 }
 
 /** Healing from draining life: raised by Death's Door and Toll Taker. Past full, the Shroud of Asphodel keeps it as a ward. */
@@ -143,6 +146,7 @@ function killAlly(s: GameScene, a: Ally, replaced = false) {
   if (!a.alive) return;
   a.alive = false;
   s.tweens.add({ targets: a.sprite, alpha: 0, scale: a.sprite.scale * 0.6, duration: 260, onComplete: () => a.sprite.destroy() });
+  onSummonGone(s, a.x, a.y);
   if (!replaced && !a.reborn && a.kind !== 'fury' && s.player.hasUnique('coinPersephone')) {
     s.pzones.push({ kind: 'bloom', x: a.x, y: a.y, r: 110, life: 5, total: 5, tick: 0.3, dmg: s.player.stats.weaponDamage * 0.5 });
     s.floatText(a.x, a.y - 30, 'Persephone returns it', '#f4efe2', 15);
@@ -184,9 +188,10 @@ function allyStrike(s: GameScene, a: Ally, e: Enemy) {
   const ang = Math.atan2(e.y - a.y, e.x - a.x);
   const opts: DamageOpts = {};
   if (a.kind === 'hoplite' && s.up('shadeHoplite', 1)) opts.stun = 1;
-  let dmg = a.dmg * summonMult(s, a);
+  let dmg = a.dmg * summonMult(s, a) * summonDamageMult(s);
   if (a.kind === 'fury' && s.up('boundFury', 0) && e.hp < e.maxHp / 2) dmg *= 2;
   s.damageEnemy(e, dmg, ang, opts);
+  onSummonHit(s, dmg);
   if ((a.kind === 'shade' || a.kind === 'risen') && s.up('raiseShade', 1)) e.chill = 2;
   if (s.sr('soulBond')) s.gainValor(s.sr('soulBond'));
 }

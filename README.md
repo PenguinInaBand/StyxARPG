@@ -70,6 +70,28 @@ He's immune for a moment as each phase starts (his bar turns grey). Stuns interr
 
 Beating him gives about a level of experience, a large purse, two draughts, two items with elite odds, and one prize item that's always heroic or unique: an even chance of unique, and your first victory with each hero always gives a unique. The ferry then leaves and comes back after 90 seconds. If you fall, he goes back to his ferry, the fight resets, and you can call him again a few seconds later. His art is `public/assets/enemies/charon.svg` and the ferry is `public/assets/props/ferry.svg`; the fight is in `src/game/boss.ts`.
 
+## Unique items
+
+Uniques (purple) carry a power that changes how a build plays. There are 49: 8 for the Hoplite, 10 each for the Oracle, the Psychopomp and the Huntress, and 11 anyone can wear. You only find your own class's uniques and the shared ones, and your class's are twice as likely as each shared one. Elites, Charon and the merchant give uniques far more often than ordinary enemies.
+
+Most powers hook into mechanics every build has (hits, critical hits, kills, blocks, dodge rolls, Valor or other resource spent, summons, curses and burns) rather than one named skill. A few examples:
+
+| Unique | Who | Power |
+| --- | --- | --- |
+| Golden Fleece of Colchis | Anyone | Saves you once a minute when a hit leaves you below 30% health |
+| Talaria | Anyone | Longer, faster dodge rolls that cut through enemies |
+| Signet of Midas | Anyone | Damage grows with the obols you carry |
+| Crest of Hector | Hoplite | Five blocks charge a ring of bronze on your next hit |
+| Bracers of Ares | Hoplite | Spending Valor sends you into a frenzy |
+| Lyre of Apollo | Oracle | Every third skill plays again for free |
+| Ring of Cassandra | Oracle | Enemies take part of your damage again 3 seconds later |
+| Wreath of Lethe | Psychopomp | Curses stack to 10 and burst when full |
+| Ring of Orpheus | Psychopomp | A build with no summons: every hit curses and drains |
+| Bow of Heracles | Huntress | Critical hits stack Hydra venom |
+| Quiver of Apollo | Huntress | Slow, patient shots hit far harder |
+
+Every power is written on the item. The list lives in `src/data/items.ts`, and the newer powers are in `src/game/uniques.ts`.
+
 ## Play it locally
 
 You need [Node.js](https://nodejs.org/) 20 or newer.
@@ -118,5 +140,6 @@ The workflow in `.github/workflows/deploy.yml` builds and publishes the game eve
 | `src/game/boss.ts` | Charon: his landing, attacks, phases and rewards. |
 | `src/game/player.ts` | The hero's stats and gear. |
 | `src/game/items.ts` | Random item generation. |
+| `src/game/uniques.ts` | The powers of most unique items. |
 | `src/game/textures.ts` | Floor, lighting, grain and small effects drawn in code. |
 | `src/ui/hud.ts`, `src/style.css` | The HTML interface over the game. |
