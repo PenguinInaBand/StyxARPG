@@ -18,10 +18,21 @@ Pick a class on the title screen. Each class has its own save, so you can keep o
 Press **K** to open your class's tree. The game pauses while it's open.
 
 - You get **2 skill points per level** (40 by level 20), and the tree holds about 120 ranks, so you have to choose.
-- There are **three branches**: Phalanx (blocking and counterattacks), Dory (spear reach and precision) and Fury of Ares (rage and area damage). Each has 4 active skills, 6 passives and 1 keystone.
-- **Tiers** open once you've spent 5, 12 and 20 points anywhere in the tree. Keystones sit in the last tier.
+- Every class has **three branches** (the Hoplite's are Phalanx, Dory and Fury of Ares). Each branch has a basic attack, 4 active skills, 6 passives and 1 keystone.
+- **Tiers** open by level: tier I from the start, tier II at level 3, tier III at level 6 and tier IV at level 10. Keystones sit in the last tier.
 - Each active skill has up to 5 ranks. At rank 2 you pick **one of two upgrades** that changes how it works.
-- Your basic attack (Thrust, Sunbolt, Styx Touch or Loose Arrow) is always on left click. Drag any other learned skill onto right click or 1 to 4.
+- **Basic attacks** sit in their own row above tier I, one per branch. They cost no Valor or other resource, and they build it as they hit. Pick **one** for left click; it starts at rank 1 for free. Switching to another is free too: the ranks and upgrade you put into the old one come back as points. Basic attacks can't go on the skill bar.
+- Every class has at least one **mobility skill** (marked with an arrow on its icon): the Hoplite's Pole Vault, Phalanx Charge, Leap of Ares and Skewer; the Oracle's Sunstep; the Psychopomp's River Glide; and the Huntress's Vault and Night Hunt.
+- Drag any other learned skill onto right click or 1 to 4.
+
+| Class | Basic attacks | New tier I skill |
+| --- | --- | --- |
+| Hoplite | Thrust (Dory), Rim Strike (Phalanx), Cleave (Fury of Ares) | Pole Vault (Dory, mobility) |
+| Oracle | Sunbolt (Sunfire), Static Arc (Storm), Fate's Needle (Fate) | Sunstep (Sunfire, mobility) |
+| Psychopomp | Styx Touch (Styx), Soul Lash (Shades), Siphon (Asphodel) | River Glide (Styx, mobility) |
+| Huntress | Loose Arrow (Bow), Barbed Shot (Snares), Moon Knives (Night) | Aimed Shot (Bow) |
+
+Saves from before basic attacks keep the class's original left-click skill as their basic attack, with its ranks and upgrade.
 - **Reset tree** returns every point. It's free up to level 5, then costs obols.
 
 Skills, passives and keystones live in `src/data/skills.ts` and `src/data/tree.ts`.
@@ -96,9 +107,9 @@ Then open the address it prints, usually http://localhost:5173.
 
 | Input | Action |
 | --- | --- |
-| Left click | Move, or attack the enemy you click with Thrust. Hold it to keep moving toward the cursor while auto-attacking anything in reach. |
+| Left click | Move, or attack the enemy you click with your basic attack. Hold it to keep moving toward the cursor while auto-attacking anything in reach. |
 | W A S D | Move with the keyboard |
-| Shift + left click | Thrust in place |
+| Shift + left click | Basic attack in place |
 | Right click, 1, 2, 3, 4 | The skills you place on your bar in the skill tree |
 | K | Skill tree |
 | Space | Dodge roll |

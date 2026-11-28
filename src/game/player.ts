@@ -3,7 +3,7 @@ import { ART_RES, HERO_TEMPLATE } from '../data/art';
 import type { Slot, StatKey } from '../data/items';
 import { BAR_SLOTS, SKILLS, SKILL_BY_ID, type BarSlot, type SkillId } from '../data/skills';
 import { CLASSES, type ClassId, type ClassInfo } from '../data/classes';
-import { NODE_BY_ID, TIER_POINTS, pointsForLevel, type NodeId, type PassiveId } from '../data/tree';
+import { NODE_BY_ID, TIER_LEVELS, pointsForLevel, type NodeId, type PassiveId } from '../data/tree';
 import { itemStats, starterItem, type Item } from './items';
 import { levelGrowth } from '../data/enemies';
 
@@ -28,7 +28,7 @@ export interface Dash {
   vx: number;
   vy: number;
   t: number;
-  kind: 'dodge' | 'charge' | 'skewer' | 'leap' | 'vault' | 'hunt';
+  kind: 'dodge' | 'charge' | 'skewer' | 'leap' | 'vault' | 'hunt' | 'poleVault' | 'glide';
   /** Where a leap lands, and how long the whole jump takes. */
   land?: { x: number; y: number; total: number };
   hit: Set<unknown>;
@@ -63,7 +63,9 @@ export class Player {
 
   readonly cls: ClassId;
   readonly info: ClassInfo;
-  // Skill tree. The left-click skill's first rank is free, so every hero can fight.
+  // Skill tree. The picked basic attack's first rank is free, so every hero can fight.
+  /** The basic attack on left click. Only this one of the class's three has any ranks. */
+  basic: SkillId;
   ranks: Partial<Record<NodeId, number>> = {};
   /** The upgrade chosen for each skill: 0 for the first option, 1 for the second. */
   upgrades: Partial<Record<SkillId, 0 | 1>> = {};
@@ -77,6 +79,8 @@ export class Player {
   lustHealed = 0;
   lustWindow = 0;
   countered = false;
+  /** Guarded Strike: seconds of reduced damage after a Rim Strike lands. */
+  rimGuard = 0;
   moving = false;
   // Oracle effects.
   corona = 0;
@@ -113,7 +117,8 @@ export class Player {
   constructor(scene: Phaser.Scene, x: number, y: number, cls: ClassId = 'hoplite') {
     this.cls = cls;
     this.info = CLASSES[cls];
-    this.ranks = { [this.info.primary]: 1 };
+    this.basic = this.info.primary;
+    this.ranks = { [this.basic]: 1 };
     const part = (key: string) =>
       scene.add.image(0, 0, key).setOrigin(HERO_TEMPLATE.originX, HERO_TEMPLATE.originY).setScale(1 / ART_RES);
     const shadow = scene.add.image(5, 9, 'shadow').setDisplaySize(84, 72);
@@ -178,7 +183,7 @@ export class Player {
   knows(id: SkillId) { return this.rank(id) > 0; }
 
   get pointsTotal() { return pointsForLevel(this.level); }
-  /** Points spent so far. Thrust's free first rank doesn't count. */
+  /** Points spent so far. The basic attack's free first rank doesn't count. */
   get pointsSpent() {
     let n = Object.values(this.ranks).reduce((a, b) => a + (b ?? 0), 0) - 1;
     n += Object.keys(this.upgrades).length;
@@ -186,14 +191,16 @@ export class Player {
   }
   get pointsFree() { return Math.max(0, this.pointsTotal - this.pointsSpent); }
 
-  tierOpen(tier: number) { return this.pointsSpent >= TIER_POINTS[tier - 1]; }
+  /** Tiers open by hero level alone. */
+  tierOpen(tier: number) { return this.level >= TIER_LEVELS[tier]; }
 
   /** Why a node can't take another rank, or null if it can. */
   blockReason(id: NodeId): string | null {
     const node = NODE_BY_ID[id];
     if (node.cls !== this.cls) return 'Belongs to another class';
+    if (node.basic && id !== this.basic) return 'Pick it as your basic attack first';
     if (this.rank(id) >= node.maxRank) return 'Fully ranked';
-    if (!this.tierOpen(node.tier)) return `Spend ${TIER_POINTS[node.tier - 1]} points in the tree to open tier ${node.tier}`;
+    if (!this.tierOpen(node.tier)) return `Tier ${['I', 'II', 'III', 'IV'][node.tier - 1]} opens at level ${TIER_LEVELS[node.tier]}`;
     if (this.pointsFree <= 0) return 'No skill points left. You get 2 more each level.';
     return null;
   }
@@ -203,7 +210,7 @@ export class Player {
     this.ranks[id] = this.rank(id) + 1;
     // A newly learned active skill goes to the first empty slot on the bar.
     const skill = SKILL_BY_ID[id as SkillId];
-    if (skill && this.ranks[id] === 1 && !Object.values(this.loadout).includes(skill.id)) {
+    if (skill && !skill.basic && this.ranks[id] === 1 && !Object.values(this.loadout).includes(skill.id)) {
       const slot = BAR_SLOTS.find((s) => !this.loadout[s]);
       if (slot) this.loadout[slot] = skill.id;
     }
@@ -212,6 +219,7 @@ export class Player {
   }
 
   upgradeBlockReason(id: SkillId): string | null {
+    if (SKILL_BY_ID[id].basic && id !== this.basic) return 'Pick it as your basic attack first';
     if (this.upgrades[id] !== undefined) return 'Already chosen';
     if (this.rank(id) < 2) return 'Needs rank 2 in the skill';
     if (this.pointsFree <= 0) return 'No skill points left';
@@ -225,14 +233,61 @@ export class Player {
     return true;
   }
 
+  /**
+   * Makes another of the class's basic attacks the one on left click. Switching is free: the ranks and upgrade
+   * put into the old one come back as points, and the new one starts at its free first rank.
+   */
+  selectBasic(id: SkillId) {
+    const def = SKILL_BY_ID[id];
+    if (!def?.basic || def.cls !== this.cls || id === this.basic) return false;
+    delete this.ranks[this.basic];
+    delete this.upgrades[this.basic];
+    this.basic = id;
+    this.ranks[id] = 1;
+    this.invalidate();
+    return true;
+  }
+
   assign(slot: BarSlot, id: SkillId | null) {
-    if (id && (!this.knows(id) || id === this.info.primary)) return;
+    if (id && (!this.knows(id) || SKILL_BY_ID[id].basic)) return;
     for (const s of BAR_SLOTS) if (id && this.loadout[s] === id) this.loadout[s] = null;
     this.loadout[slot] = id;
   }
 
+  /**
+   * Loads a saved tree, tidying anything the current tree doesn't allow. Saves from before basic attacks
+   * keep the class's original left-click skill as their basic attack, with its ranks and upgrade.
+   */
+  restoreTree(tree: { ranks: Partial<Record<NodeId, number>>; upgrades: Partial<Record<SkillId, 0 | 1>>; loadout: Partial<Record<BarSlot, SkillId | null>>; basic?: SkillId }) {
+    const savedBasic = tree.basic && SKILL_BY_ID[tree.basic];
+    this.basic = savedBasic && savedBasic.basic && savedBasic.cls === this.cls ? savedBasic.id : this.info.primary;
+    const ranks: Partial<Record<NodeId, number>> = {};
+    for (const [k, v] of Object.entries(tree.ranks)) {
+      const node = NODE_BY_ID[k as NodeId];
+      if (!node || node.cls !== this.cls || !v || v <= 0) continue;
+      if (node.basic && k !== this.basic) continue;
+      ranks[k as NodeId] = Math.min(node.maxRank, Math.floor(v));
+    }
+    ranks[this.basic] = Math.max(1, ranks[this.basic] ?? 1);
+    const upgrades: Partial<Record<SkillId, 0 | 1>> = {};
+    for (const [k, v] of Object.entries(tree.upgrades)) {
+      const id = k as SkillId;
+      if (SKILL_BY_ID[id]?.cls === this.cls && (ranks[id] ?? 0) >= 2 && (v === 0 || v === 1)) upgrades[id] = v;
+    }
+    this.ranks = ranks;
+    this.upgrades = upgrades;
+    this.loadout = { RMB: null, 1: null, 2: null, 3: null, 4: null };
+    for (const slot of BAR_SLOTS) {
+      const id = tree.loadout[slot];
+      if (id && SKILL_BY_ID[id] && !SKILL_BY_ID[id].basic && this.knows(id)) this.loadout[slot] = id;
+    }
+    // A save that somehow holds more points than its level gives starts the tree over.
+    if (this.pointsSpent > this.pointsTotal) this.resetTree();
+    this.invalidate();
+  }
+
   resetTree() {
-    this.ranks = { [this.info.primary]: 1 };
+    this.ranks = { [this.basic]: 1 };
     this.upgrades = {};
     this.loadout = { RMB: null, 1: null, 2: null, 3: null, 4: null };
     this.invalidate();

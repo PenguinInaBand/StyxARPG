@@ -35,9 +35,9 @@ export interface Hound {
 export interface HZone { kind: 'volley' | 'thorns'; x: number; y: number; r: number; life: number; total: number; tick: number; dmg: number }
 
 /** Skills that end Cloak of Night (unless Deep Night). */
-const ATTACKS: SkillId[] = ['looseArrow', 'volley', 'heartseeker', 'thornbriar', 'hounds', 'arrowWheel', 'nightHunt'];
+const ATTACKS: SkillId[] = ['looseArrow', 'volley', 'heartseeker', 'thornbriar', 'hounds', 'arrowWheel', 'nightHunt', 'barbedShot', 'moonKnives', 'aimedShot'];
 /** Skills that take the Cloak of Night bonus for the next attack out of the dark. */
-const AMBUSH: SkillId[] = ['looseArrow', 'heartseeker', 'vault', 'arrowWheel', 'nightHunt'];
+const AMBUSH: SkillId[] = ['looseArrow', 'heartseeker', 'vault', 'arrowWheel', 'nightHunt', 'barbedShot', 'moonKnives', 'aimedShot'];
 
 const alive = (s: GameScene) => s.enemies.filter((e) => e.alive);
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y);
@@ -150,6 +150,45 @@ export function castHuntress(s: GameScene, id: SkillId, angle: number, dmg: numb
       }
       s.tweens.add({ targets: p.parts.spear, y: 8, duration: 60, yoyo: true });
       if (p.empoweredThrust) s.payToll(angle); // Obol of the Ferryman works for every class.
+      break;
+    }
+    case 'barbedShot': {
+      const bleed = (st.weaponDamage * 0.5 * (s.up('barbedShot', 0) ? 2 : 1)) / 6;
+      arrow(s, p.x, p.y, angle, dmg * running, def.range, {
+        valor: st.valorPerHit, forceCrit: dark.crit, tint: BRONZE,
+        onHit: (e) => {
+          hit?.(e);
+          if (!e.alive) return;
+          e.bleed = { dmg: Math.max(bleed, e.bleed?.dmg ?? 0), ticks: 6, timer: 0.5 };
+          if (s.up('barbedShot', 1) && Math.random() < 0.15) { e.stun = Math.max(e.stun, 1); e.state = 'recover'; e.timer = 0.2; e.glow?.setVisible(false); }
+        },
+      });
+      s.tweens.add({ targets: p.parts.spear, y: 8, duration: 60, yoyo: true });
+      if (p.empoweredThrust) s.payToll(angle);
+      break;
+    }
+    case 'moonKnives': {
+      const n = s.up('moonKnives', 0) ? 5 : 3;
+      const spread = s.up('moonKnives', 0) ? 0.16 : 0.1;
+      for (let i = 0; i < n; i++) {
+        arrow(s, p.x, p.y, angle + (i - (n - 1) / 2) * spread, dmg * running, def.range, {
+          speed: 820, scale: 0.7, radius: 9, tint: SILVER, valor: st.valorPerHit * 0.5, forceCrit: dark.crit, onHit: hit,
+        });
+      }
+      if (p.empoweredThrust) s.payToll(angle);
+      break;
+    }
+    case 'aimedShot': {
+      arrow(s, p.x, p.y, angle, dmg * running, def.range, {
+        speed: 1100, scale: 1.25, radius: 12, critBonus: 0.25, forceCrit: dark.crit, tint: 0xf4e3c0,
+        onHit: (e) => {
+          hit?.(e);
+          if (!e.alive) return;
+          if (s.up('aimedShot', 0)) { e.stun = Math.max(e.stun, 1); e.state = 'recover'; e.timer = 0.2; e.glow?.setVisible(false); }
+          if (s.up('aimedShot', 1)) e.bleed = { dmg: st.weaponDamage / 6, ticks: 6, timer: 0.5 };
+        },
+      });
+      s.tweens.add({ targets: p.parts.spear, y: 10, duration: 90, yoyo: true });
       break;
     }
     case 'volley': {

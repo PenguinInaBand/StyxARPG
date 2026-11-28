@@ -272,6 +272,49 @@ export function castPsychopomp(s: GameScene, id: SkillId, angle: number, dmg: nu
       if (p.empoweredThrust) s.payToll(angle); // Obol of the Ferryman works for every class.
       break;
     }
+    case 'soulLash': {
+      const range = def.range;
+      s.arcFlash(p.x, p.y, angle, range, def.arc, RIVER);
+      s.tweens.add({ targets: p.parts.spear, y: -16, duration: 70, yoyo: true });
+      const chill = s.up('soulLash', 0), shepherd = s.up('soulLash', 1);
+      s.time.delayedCall(60, () => {
+        const n = s.hitArc(p.x, p.y, angle, range, def.arc, dmg, {
+          knockback: 90,
+          onHit: (e) => {
+            if (chill && e.alive) e.chill = 2;
+            if (shepherd && !e.alive && !e.summoned) raiseShades(s, 1, e.x, e.y, 10);
+          },
+        });
+        if (n > 0) s.gainValor(st.valorPerHit * Math.min(n, 3));
+      });
+      if (p.empoweredThrust) s.payToll(angle);
+      break;
+    }
+    case 'siphon': {
+      const heal = s.up('siphon', 0) ? 0.3 : 0.15;
+      const spr = s.fireProjectile('styxbolt', p.x, p.y, angle, 700, def.range / 700, 12, 'player', dmg, false, 0.9, {
+        valorOnHit: st.valorPerHit,
+        onHit: (e) => {
+          drainHeal(s, dmg * heal);
+          if (s.up('siphon', 1) && !e.wither && e.alive) applyWither(s, e, st.weaponDamage * 0.4);
+        },
+      });
+      spr.setTint(PALE);
+      s.tweens.add({ targets: p.parts.spear, y: -10, duration: 70, yoyo: true });
+      if (p.empoweredThrust) s.payToll(angle);
+      break;
+    }
+    case 'riverGlide': {
+      const d = Math.max(80, Math.min(def.range, dist(p, w)));
+      const t = 0.3;
+      const speed = d / t;
+      p.dash = { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, t, kind: 'glide', hit: new Set(), trailTimer: 0 };
+      p.invuln = Math.max(p.invuln, t + 0.1);
+      p.container.setAlpha(0.45);
+      ring(s, p.x, p.y, 50, RIVER);
+      s.clearOrders();
+      break;
+    }
     case 'raiseShade': {
       raiseShades(s, p.hasUnique('kerykeionHermes') ? 2 : 1, p.x + Math.cos(angle) * 50, p.y + Math.sin(angle) * 50);
       break;
@@ -388,6 +431,25 @@ export function castPsychopomp(s: GameScene, id: SkillId, angle: number, dmg: nu
 // ------------------------------------------------------------------ damage hooks
 
 /** Psychopomp bonuses on every hit: Oath, curses, low health and the chorus of summons. */
+/** River Glide: an enemy the Psychopomp passes through. */
+export function glideHit(s: GameScene, e: Enemy, angle: number) {
+  const st = s.player.stats;
+  s.damageEnemy(e, st.weaponDamage * SKILL_BY_ID.riverGlide.mult * rankScale(s.sr('riverGlide')), angle);
+  curse(s, e);
+}
+
+/** River Glide ends: surface, and leave a mire or heal with the upgrades. */
+export function glideEnd(s: GameScene, passed: number) {
+  const p = s.player;
+  p.container.setAlpha(1);
+  ring(s, p.x, p.y, 60, RIVER);
+  if (s.up('riverGlide', 0)) {
+    const dmg = p.stats.weaponDamage * SKILL_BY_ID.mire.mult * rankScale(Math.max(1, s.sr('mire')));
+    s.pzones.push({ kind: 'mire', x: p.x, y: p.y, r: SKILL_BY_ID.mire.range, life: 3, total: 3, tick: 0, curseT: 0, dmg });
+  }
+  if (s.up('riverGlide', 1) && passed > 0) s.heal(p.stats.maxHealth * 0.03 * passed);
+}
+
 export function psychoDamageMult(s: GameScene, e: Enemy) {
   let mult = 1;
   if (e.sworn) mult *= 1 + e.sworn.bonus;
