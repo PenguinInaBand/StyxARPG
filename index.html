@@ -25,6 +25,10 @@
       <button id="logBtn" type="button" title="Download the game log">Log</button>
     </div>
     <div id="buffs"></div>
+    <div id="bossbar" hidden>
+      <div class="bname"><span id="bossName"></span><span id="bossPhase"></span></div>
+      <div class="bbar"><i id="bossLag"></i><i id="bossFill"></i><span class="tick" style="left:33%"></span><span class="tick" style="left:66%"></span></div>
+    </div>
     <div id="toast" role="status"></div>
 
     <div class="bottom">
@@ -114,7 +118,7 @@
       <div class="card wide">
         <span class="eyebrow">Shores of the Styx · playable core</span>
         <h1>Styx</h1>
-        <p>You wash up on the banks of the river of the dead. Shades, Bone Hoplites and torch-bearing Lampads stand between you and the ferry.</p>
+        <p>You wash up on the banks of the river of the dead. Shades, Bone Hoplites and torch-bearing Lampads stand between you and the ferry. When you're ready, call Charon at his landing on the riverbank.</p>
         <div id="classPick" class="classpick" role="radiogroup" aria-label="Choose your hero"></div>
         <div class="controls">
           <div><kbd>Left click</kbd><span>Move. Hold it to keep walking and auto-attack anything in reach.</span></div>
@@ -125,6 +129,7 @@
           <div><kbd>Space</kbd><span>Dodge roll</span></div>
           <div><kbd>Q</kbd><span>Drink a healing draught</span></div>
           <div><kbd>I</kbd><span>Inventory and the merchant</span></div>
+          <div><kbd>E</kbd><span>Call the ferryman, at Charon's Landing on the riverbank</span></div>
           <div><span class="keys"><kbd>P</kbd> <kbd>Esc</kbd></span><span>Pause</span></div>
         </div>
         <p class="note">Verdigris green always means danger. Gold always means loot.</p>

@@ -59,8 +59,9 @@ export function refreshUnique(item: Item) {
   item.affixes = uniqueAffixes(u.stats, item.level);
 }
 
-export function generateItem(level: number, rarityBonus = 0, cls: ClassId = 'hoplite'): Item {
-  const rarity = rollRarity(rarityBonus);
+/** `force` skips the rarity roll, for drops that are always at least heroic (Charon). */
+export function generateItem(level: number, rarityBonus = 0, cls: ClassId = 'hoplite', force?: Rarity): Item {
+  const rarity = force ?? rollRarity(rarityBonus);
   if (rarity === 'unique') {
     const u = pick(UNIQUES.filter((x) => !x.cls || x.cls === cls));
     const base = BASES.find((b) => b.type === u.type)!;

@@ -1,4 +1,4 @@
-export type EnemyId = 'shade' | 'boneHoplite' | 'lampad';
+export type EnemyId = 'shade' | 'boneHoplite' | 'lampad' | 'charon';
 
 export interface EnemyDef {
   id: EnemyId;
@@ -38,6 +38,12 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     id: 'lampad', name: 'Lampad', art: 'lampad', scale: 1, radius: 17, hp: 32, speed: 105, damage: 10,
     attackRange: 360, attackCooldown: 2.3, windup: 0.6, xp: 14, aggro: 520, kind: 'ranged', keepDistance: [240, 330],
     projectileSpeed: 330, itemDropChance: 0.25,
+  },
+  // The boss. His attacks live in src/game/boss.ts; the numbers here are his base health, damage and experience,
+  // which grow with the hero's level like every other enemy's. One kill is worth about one level of experience.
+  charon: {
+    id: 'charon', name: 'Charon', art: 'charon', scale: 2.2, radius: 38, hp: 850, speed: 92, damage: 17,
+    attackRange: 180, attackCooldown: 1.3, windup: 0.85, xp: 320, aggro: 2000, kind: 'melee', itemDropChance: 1,
   },
 };
 

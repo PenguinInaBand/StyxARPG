@@ -2,6 +2,7 @@ import { RARITY, STATS, type Slot, type StatKey } from '../data/items';
 import { BAR_SLOTS, SKILLS, SKILL_BY_ID, type BarSlot, type BranchId, type SkillId } from '../data/skills';
 import { BRANCHES, NODE_BY_ID, PASSIVES, PASSIVE_BY_ID, TIER_POINTS, resetCost, type NodeId, type PassiveId } from '../data/tree';
 import type { GameScene } from '../game/GameScene';
+import { bossHud } from '../game/boss';
 import { buyPrice, itemStats, salvageValue, type Item, type SortMode } from '../game/items';
 import { MAX_LEVEL, TOLL_MAX, xpToNext } from '../game/player';
 
@@ -82,7 +83,7 @@ export class Hud {
   bind(scene: GameScene) {
     this.scene = scene;
     this.buildSkillBar();
-    this.fadeTargets = ['.stat.hp', '#skills', '.stat.res', '.topleft', '.topright'].map((q) => document.querySelector(q) as HTMLElement);
+    this.fadeTargets = ['.stat.hp', '#skills', '.stat.res', '.topleft', '.topright', '#bossbar'].map((q) => document.querySelector(q) as HTMLElement);
     $('treeBtn').addEventListener('click', () => this.toggleTree());
     $('treeClose').addEventListener('click', () => this.toggleTree(false));
     $('treeReset').addEventListener('click', () => this.scene.resetTree());
@@ -170,6 +171,7 @@ export class Hud {
     ].join('');
     if (buffs !== this.lastBuffs) { $('buffs').innerHTML = buffs; this.lastBuffs = buffs; }
 
+    this.updateBossBar();
     this.fadeOverEnemies();
     const free = p.pointsFree;
     if (!this.pointsHinted && free > 0) {
@@ -199,6 +201,20 @@ export class Hud {
       }
       ui.wasCooling = cooling;
     }
+  }
+
+  private bossShown = false;
+
+  /** Charon's bar at the top of the screen, while the fight is on. */
+  private updateBossBar() {
+    const b = bossHud(this.scene);
+    const bar = $('bossbar');
+    if (!b) { if (this.bossShown) { bar.hidden = true; this.bossShown = false; } return; }
+    if (!this.bossShown) { bar.hidden = false; this.bossShown = true; $('bossName').textContent = b.name; }
+    $('bossPhase').textContent = b.phase;
+    $('bossFill').style.width = `${b.frac * 100}%`;
+    $('bossLag').style.width = `${b.lag * 100}%`;
+    bar.classList.toggle('immune', b.immune);
   }
 
   /** Fades a piece of the HUD while an enemy is behind it, so nothing can hide under the bars. */

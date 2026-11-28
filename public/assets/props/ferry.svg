@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-120 -40 240 80">
+<!-- Charon's ferry seen from above, bow to the right. 240 x 80 units, centred. Moored at his landing on the riverbank. -->
+<defs>
+<linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1c11"/><stop offset=".35" stop-color="#6b4a2c"/><stop offset=".7" stop-color="#4a301b"/><stop offset="1" stop-color="#1e140c"/></linearGradient>
+<linearGradient id="deck" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3c22"/><stop offset=".5" stop-color="#8a6640"/><stop offset="1" stop-color="#4a301b"/></linearGradient>
+<radialGradient id="flame" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#e6fff6"/><stop offset=".45" stop-color="#7cc4ae"/><stop offset="1" stop-color="#1d3d37" stop-opacity="0"/></radialGradient>
+</defs>
+<path d="M-108 -14 Q-112 0 -108 14 L70 22 Q104 18 116 0 Q104 -18 70 -22Z" fill="url(#hull)"/>
+<path d="M-98 -9 Q-101 0 -98 9 L66 15 Q92 12 102 0 Q92 -12 66 -15Z" fill="url(#deck)"/>
+<g stroke="#2b1c11" stroke-width="1.2" opacity=".6"><path d="M-70 -11 V11 M-40 -12 V12 M-10 -13 V13 M20 -14 V14 M50 -14 V14"/></g>
+<rect x="-30" y="-13" width="12" height="26" fill="#3d2614"/>
+<!-- the bow lantern -->
+<circle cx="96" cy="0" r="14" fill="url(#flame)" opacity=".7"/>
+<circle cx="96" cy="0" r="3" fill="#e6fff6"/>
+</svg>

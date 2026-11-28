@@ -54,12 +54,14 @@ The Psychopomp's summons reuse the enemy drawings for now, tinted pale: the Shad
 | `enemies/shade.svg` | Shade | Small and ghostly. Comes in swarms. |
 | `enemies/bone-hoplite.svg` | Bone Hoplite | The shield must be at the front (top), since it blocks hits from that side. |
 | `enemies/lampad.svg` | Lampad | Keep the torch at the top right, about (16, -30) from the centre. The attack glow is placed there. |
+| `enemies/charon.svg` | Charon, the boss | Drawn on the same 80 × 80 canvas and scaled up 2.2 times. Keep his lantern at the left, about (-20, -12) from the centre: its glow and his soulfire rings come from there. |
 
 ## Props and items
 
 | Files | Canvas | Notes |
 | --- | --- | --- |
 | `props/column.svg` | 64 × 64 | Column stump from above. |
+| `props/ferry.svg` | 240 × 80 | Charon's ferry, bow to the right, moored in the river beside his landing. |
 | `items/*.svg` | 64 × 64 | One icon per item type: helmet, breastplate, bracers, greaves, sandals, amulet, ring, spear, shield, staff, censer, kerykeion, torch. The interface adds a coloured frame for rarity, so don't draw rarity into the icon. |
 
 ## Drawn in code (not art files)

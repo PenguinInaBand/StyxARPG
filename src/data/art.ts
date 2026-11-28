@@ -31,7 +31,9 @@ export const ART: ArtEntry[] = [
   { key: 'shade', file: 'enemies/shade.svg', w: 80, h: 80 },
   { key: 'bone-hoplite', file: 'enemies/bone-hoplite.svg', w: 80, h: 80 },
   { key: 'lampad', file: 'enemies/lampad.svg', w: 80, h: 80 },
+  { key: 'charon', file: 'enemies/charon.svg', w: 80, h: 80 },
   { key: 'column', file: 'props/column.svg', w: 64, h: 64 },
+  { key: 'ferry', file: 'props/ferry.svg', w: 240, h: 80 },
 ];
 
 /** Art is loaded at this multiple of its source size, then drawn at half, so it stays sharp. */
