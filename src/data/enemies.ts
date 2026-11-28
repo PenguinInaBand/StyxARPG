@@ -55,6 +55,19 @@ export const levelGrowth = (level: number) => Math.pow(1.3, level - 1);
 export const enemyXp = (def: EnemyDef, level: number) => Math.round(def.xp * levelGrowth(level));
 export const enemyHealth = (def: EnemyDef, level: number) => Math.round(def.hp * (1 + (level - 1) * 0.3));
 export const enemyDamage = (def: EnemyDef, level: number) => def.damage * (1 + (level - 1) * 0.17);
+/**
+ * Charon's health grows faster than a normal enemy's, because the hero's damage compounds with gear and passives.
+ * On top of the usual 30% per level he gets another 12% per level, multiplied: about 2x the old health at level 10
+ * and 3x at level 20.
+ */
+export const bossHealth = (def: EnemyDef, level: number) => Math.round(enemyHealth(def, level) * (1 + (level - 1) * 0.12));
+
+/**
+ * Mob density grows with the hero's level: one more pack on the shore every three levels (7 at level 1, up to 12
+ * from level 16), and one more shade in every pack every five levels (up to 2 more from level 11).
+ */
+export const packsAlive = (level: number) => Math.min(12, 7 + Math.floor((level - 1) / 3));
+export const extraShades = (level: number) => Math.min(2, Math.floor((level - 1) / 5));
 
 /** Packs that spawn around the shore. */
 export const PACKS: EnemyId[][] = [
