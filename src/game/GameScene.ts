@@ -12,6 +12,7 @@ import { clearSave, loadSave, writeSave } from './save';
 import { BAG_SIZE, MAX_DRAUGHTS, MAX_LEVEL, Player, TOLL_MAX, xpToNext } from './player';
 import { makeTextures } from './textures';
 import { castPsychopomp, drawPsychopomp, enemyTarget, fieldSoothes, hitAlly, psychoDamageMult, psychoOnKill, psychoSlow, updatePsychopomp, type Ally, type Curse, type Drain, type PZone } from './psychopomp';
+import { castHuntress, drawHuntress, huntDamageMult, huntDodgeMult, huntEvades, huntOnDodge, huntOnKill, huntSlow, updateHuntress, type HZone, type Hound, type Trap } from './huntress';
 import { ELITE_CHANCE, ELITE_REWARD, absorb, cooldownMult, drawElites, eliteIndex, makeElite, onEliteDeath, onEliteHit, rollMods, updateElite, updateHazards, type EliteState, type Hazard } from './elites';
 import { log } from '../logger';
 import { bossTakeHit, callFerryman, confine, createLanding, drawBoss, endFightOnDeath, onCharonDeath, spawnBlocked, updateCharon, updateLanding, type BossFight, type BossState } from './boss';
@@ -61,6 +62,8 @@ export interface Enemy {
   wither: Drain | null;
   sworn: { t: number; bonus: number } | null;
   chill: number;
+  /** Huntress: seconds left as her quarry. */
+  quarry: number;
   /** Swift elites move faster. */
   speedMult?: number;
   /** Called up by a Mourning elite: gives experience but no loot. */
@@ -115,6 +118,8 @@ export interface Projectile {
   /** Extra effects when it hits an enemy. */
   onHit?: (e: Enemy) => void;
   lightning?: boolean;
+  critBonus?: number;
+  forceCrit?: boolean;
   /** Seconds between patches of burning ground it leaves (Trail of Fire). */
   trail?: { every: number; t: number; dmg: number };
 }
@@ -143,6 +148,9 @@ export class GameScene extends Phaser.Scene {
   hazards: Hazard[] = [];
   allies: Ally[] = [];
   pzones: PZone[] = [];
+  traps: Trap[] = [];
+  hounds: Hound[] = [];
+  hzones: HZone[] = [];
   walls: Wall[] = [];
   zones: Zone[] = [];
   tethers: Tether[] = [];
@@ -373,6 +381,7 @@ export class GameScene extends Phaser.Scene {
   thrustReach() {
     if (this.cls === 'oracle') return SKILL_BY_ID.sunbolt.range - 60;
     if (this.cls === 'psychopomp') return SKILL_BY_ID.styxTouch.range - 60;
+    if (this.cls === 'huntress') return SKILL_BY_ID.looseArrow.range - 60;
     if (this.sr('returningSpear')) return 300;
     return SKILL_BY_ID.thrust.range * (1 + 0.06 * this.sr('longShaft')) * (this.up('thrust', 0) ? 1.3 : 1);
   }
@@ -380,9 +389,10 @@ export class GameScene extends Phaser.Scene {
     const p = this.player;
     return p.stats.attackSpeed + (p.bloodlust > 0 ? 0.3 : 0) + (id === 'thrust' && this.up('thrust', 1) ? 0.2 : 0);
   }
-  /** Resource a skill costs: doubled by Unbreakable Oath. */
+  /** Resource a skill costs: doubled by Unbreakable Oath, halved under the Huntress's Silver Moon. */
   skillCost(id: SkillId) {
-    return SKILL_BY_ID[id].cost * (this.sr('unbreakableOath') ? 2 : 1);
+    const moon = this.cls === 'huntress' && this.player.moon > 0 ? 0.5 : 1;
+    return Math.ceil(SKILL_BY_ID[id].cost * (this.sr('unbreakableOath') ? 2 : 1) * moon);
   }
 
   /** The full cooldown of a skill after attack speed or cooldown reduction. */
@@ -432,6 +442,7 @@ export class GameScene extends Phaser.Scene {
     updateHazards(this, dt);
     updateLanding(this, dt);
     if (this.cls === 'psychopomp') updatePsychopomp(this, dt);
+    if (this.cls === 'huntress') updateHuntress(this, dt);
     this.updateLoot();
     this.updateRespawns(dt);
     this.drawFx();
@@ -506,7 +517,7 @@ export class GameScene extends Phaser.Scene {
         // Rise and fall over the jump.
         const prog = 1 - d.t / d.land.total;
         p.container.setScale(1 + Math.sin(prog * Math.PI) * 0.28);
-      } else if (p.hasUnique('ferrySandals')) {
+      } else if ((d.kind === 'dodge' || d.kind === 'vault') && p.hasUnique('ferrySandals')) {
         d.trailTimer -= dt;
         if (d.trailTimer <= 0) { d.trailTimer = 0.045; this.addPool(p.x, p.y); }
       }
@@ -565,6 +576,7 @@ export class GameScene extends Phaser.Scene {
       vx /= len; vy /= len;
       let speed = st.moveSpeed;
       if (p.cooldowns.thrust > 0.3 || p.cooldowns.sweep > 0.45 || p.whirl > 0) speed *= 0.75;
+      if (p.lightFeet > 0) speed *= 1.3;
       this.moveCircle(p.container, p.radius, vx * speed * dt, vy * speed * dt);
       if (p.lockFacing <= 0 && p.whirl <= 0) p.setFacing(Math.atan2(vy, vx));
     }
@@ -609,6 +621,12 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Drop any walk or attack order, for skills that move the hero. */
+  clearOrders() {
+    this.moveTarget = null;
+    this.attackTarget = null;
+  }
+
   // ---------------------------------------------------------------- skills
 
   castSkill(id: SkillId, angle: number) {
@@ -638,6 +656,11 @@ export class GameScene extends Phaser.Scene {
     }
     if (def.cls === 'psychopomp') {
       castPsychopomp(this, id, angle, dmg, rank);
+      p.combatTimer = 0;
+      return;
+    }
+    if (def.cls === 'huntress') {
+      castHuntress(this, id, angle, dmg, rank);
       p.combatTimer = 0;
       return;
     }
@@ -881,7 +904,8 @@ export class GameScene extends Phaser.Scene {
     p.dash = { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, t: 0.22, kind: 'dodge', hit: new Set(), trailTimer: 0 };
     log('SKILL', 'Dodge');
     p.invuln = 0.3;
-    p.cooldowns.dodge = 1.3 * (1 - p.stats.cdr);
+    p.cooldowns.dodge = 1.3 * (1 - p.stats.cdr) * (this.cls === 'huntress' ? huntDodgeMult(this) : 1);
+    if (this.cls === 'huntress') huntOnDodge(this);
     p.setFacing(angle);
     this.tweens.add({ targets: p.container, scale: 0.88, duration: 110, yoyo: true });
     this.moveTarget = null;
@@ -969,7 +993,7 @@ export class GameScene extends Phaser.Scene {
 
   fireProjectile(tex: string, x: number, y: number, angle: number, speed: number, life: number, radius: number,
     owner: 'player' | 'enemy', damage: number, pierce: boolean, scale: number,
-    extra: Pick<Projectile, 'source' | 'valorOnHit' | 'returning' | 'onHit' | 'lightning' | 'trail'> = {}) {
+    extra: Pick<Projectile, 'source' | 'valorOnHit' | 'returning' | 'onHit' | 'lightning' | 'trail' | 'critBonus' | 'forceCrit'> = {}) {
     const sprite = this.add.image(x + Math.cos(angle) * 20, y + Math.sin(angle) * 20, tex)
       .setDepth(DEPTH.projectiles).setRotation(angle + Math.PI / 2).setScale(scale);
     if (tex === 'soulfire' || tex === 'sunbolt' || tex === 'spark' || tex === 'chariot') sprite.setBlendMode(Phaser.BlendModes.ADD);
@@ -990,6 +1014,7 @@ export class GameScene extends Phaser.Scene {
       if (o.crit) opts = { ...opts, forceCrit: true };
     }
     if (this.cls === 'psychopomp') dmg *= psychoDamageMult(this, e);
+    if (this.cls === 'huntress') dmg *= huntDamageMult(this, e);
     if (p.warcry > 0) dmg *= 1.3 + 0.05 * (this.sr('warcry') - 1);
     if (this.sr('bloodied') && p.health < p.stats.maxHealth / 2) dmg *= 1.4;
     if (e.stun > 0 && this.up('bash', 0)) dmg *= 1.2;
@@ -1038,6 +1063,7 @@ export class GameScene extends Phaser.Scene {
     const p = this.player;
     if (p.dead || p.invuln > 0) return;
     p.combatTimer = 0;
+    if (this.cls === 'huntress' && huntEvades(this)) return;
     const block = Math.min(0.85, p.stats.block + (p.aspis > 0 ? 0.4 : 0));
     if (Math.random() < block) {
       this.floatText(p.x, p.y - 44, 'Blocked', '#d6a24e', 18);
@@ -1051,6 +1077,7 @@ export class GameScene extends Phaser.Scene {
     if (!p.moving) taken *= 1 - 0.08 * this.sr('standFirm');
     taken *= 1 - 0.06 * this.sr('seersCalm');
     taken *= 1 - 0.05 * this.sr('quietEnd');
+    if (this.sr('windrunner')) taken *= 1.25;
     if (source && fieldSoothes(this, source)) taken *= 0.75;
     if (p.drainWard > 0) {
       const soak = Math.min(p.drainWard, taken);
@@ -1122,6 +1149,7 @@ export class GameScene extends Phaser.Scene {
     this.gainToll();
     oracleOnKill(this, e);
     if (this.cls === 'psychopomp') psychoOnKill(this, e);
+    if (this.cls === 'huntress') huntOnKill(this, e);
     if (this.sr('feast')) this.heal(this.player.stats.maxHealth * 0.02 * this.sr('feast'));
     if (this.player.bloodlust > 0 && this.up('bloodlust', 0)) this.player.bloodlust += 1;
 
@@ -1190,7 +1218,8 @@ export class GameScene extends Phaser.Scene {
     p.health = p.stats.maxHealth;
     p.valor = 0;
     p.dash = null;
-    p.whirl = p.aspis = p.bloodlust = p.corona = p.aegisHp = p.aegisT = p.drainWard = 0;
+    p.whirl = p.aspis = p.bloodlust = p.corona = p.aegisHp = p.aegisT = p.drainWard = p.veil = p.moon = p.lightFeet = 0;
+    p.veilStrike = false;
     p.parts.shield.y = 0;
     p.container.setAlpha(1).setPosition(PLAYER_SPAWN.x, PLAYER_SPAWN.y);
     p.invuln = 2;
@@ -1233,7 +1262,7 @@ export class GameScene extends Phaser.Scene {
       def, level: lvl, sprite, x, y, hp: maxHp, maxHp, damage: enemyDamage(def, lvl),
       state: 'idle', timer: Math.random(), facing: Math.random() * Math.PI * 2, stun: 0, knock: null, alive: true, pack, baseScale,
       bleed: null, wallTick: 0, burn: null, mark: 0, tether: null, foretoldHit: false, frozenBy: null,
-      curse: null, wither: null, sworn: null, chill: 0,
+      curse: null, wither: null, sworn: null, chill: 0, quarry: 0,
     };
     if (def.kind === 'ranged') {
       e.glow = this.add.image(x, y, 'soulfire').setDepth(DEPTH.projectiles).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
@@ -1295,12 +1324,14 @@ export class GameScene extends Phaser.Scene {
       }
 
       const slowed = this.pools.some((pl) => Phaser.Math.Distance.Between(pl.x, pl.y, e.x, e.y) < pl.r);
-      const speed = def.speed * (e.speedMult ?? 1) * (slowed ? 0.5 : 1) * ts * (this.cls === 'psychopomp' ? psychoSlow(this, e) : 1);
+      const speed = def.speed * (e.speedMult ?? 1) * (slowed ? 0.5 : 1) * ts * (this.cls === 'psychopomp' ? psychoSlow(this, e) : 1) * (this.cls === 'huntress' ? huntSlow(this, e) : 1);
 
-      if (p.dead && !foe) { e.state = 'idle'; }
+      // Cloak of Night: enemies lose sight of the Huntress.
+      const hidden = p.dead || p.veil > 0;
+      if (hidden && !foe && e.state !== 'idle') { e.state = 'idle'; e.glow?.setVisible(false); e.sprite.setScale(e.baseScale); }
       switch (e.state) {
         case 'idle':
-          if ((!p.dead || foe) && dist < def.aggro) e.state = 'chase';
+          if ((!hidden || foe) && dist < def.aggro) e.state = 'chase';
           break;
         case 'chase': {
           e.facing = rotateToward(e.facing, toPlayer, 6 * dt);
@@ -1433,7 +1464,7 @@ export class GameScene extends Phaser.Scene {
           if (Phaser.Math.Distance.Between(e.x, e.y, pr.sprite.x, pr.sprite.y) < e.def.radius + pr.radius) {
             pr.hit.add(e);
             const close = pr.returning && Phaser.Math.Distance.Between(p.x, p.y, e.x, e.y) - e.def.radius < 110;
-            this.damageEnemy(e, pr.damage * (close ? 0.8 : 1), Math.atan2(pr.vy, pr.vx), { lightning: pr.lightning });
+            this.damageEnemy(e, pr.damage * (close ? 0.8 : 1), Math.atan2(pr.vy, pr.vx), { lightning: pr.lightning, critBonus: pr.critBonus, forceCrit: pr.forceCrit });
             pr.onHit?.(e);
             if (pr.valorOnHit) { this.gainValor(pr.valorOnHit); pr.valorOnHit = undefined; }
             if (!pr.pierce) { pr.life = 0; break; }
@@ -1836,6 +1867,7 @@ export class GameScene extends Phaser.Scene {
     drawElites(this, g);
     drawBoss(this, g);
     if (this.cls === 'psychopomp') drawPsychopomp(this, g);
+    if (this.cls === 'huntress') drawHuntress(this, g);
     // Bronze Wall: a row of round shields, drawn in code until there is art for it.
     for (const w of this.walls) {
       const a = Math.min(1, w.life * 2);

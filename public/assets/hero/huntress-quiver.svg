@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-64 -112 128 176">
+<!-- Hero template: 128 x 176 units, the character stands on the origin (0,0) and faces up. Keep this viewBox so every part lines up. -->
+<defs><linearGradient id="leather" x1="0" x2="1"><stop offset="0" stop-color="#3a2618"/><stop offset=".5" stop-color="#7a5636"/><stop offset="1" stop-color="#2a1a10"/></linearGradient></defs>
+<!-- Quiver slung across the back, over the left shoulder. -->
+<g transform="rotate(-28 -14 6)">
+<rect x="-20" y="-6" width="12" height="34" rx="5" fill="url(#leather)" stroke="#1e140c" stroke-width="1"/>
+<path d="M-20 0 H-8 M-20 20 H-8" stroke="#c89344" stroke-width="1.4"/>
+<g stroke="#8b9bc2" stroke-width="2" stroke-linecap="round"><path d="M-17 -6 L-18 -13"/><path d="M-14 -6 L-14 -14"/><path d="M-11 -6 L-10 -13"/></g>
+</g>
+</svg>

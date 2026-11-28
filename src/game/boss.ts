@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { ART_RES } from '../data/art';
 import { log } from '../logger';
 import { generateItem } from './items';
-import { hitAlly } from './psychopomp';
+import { hitAlly, psychoSlow } from './psychopomp';
+import { huntSlow } from './huntress';
 import { BANK_Y, DEPTH, type Enemy, type GameScene } from './GameScene';
 
 // Charon, the ferryman, and his landing on the riverbank.
@@ -229,7 +230,10 @@ export function updateCharon(s: GameScene, e: Enemy, dt: number) {
   if (p.dead) return;
 
   const t = dt * s.enemyTimeScale(e);
-  const toHero = Math.atan2(p.y - e.y, p.x - e.x);
+  // The Huntress's Cloak of Night: he loses track of her. What he's already swinging still lands where he aimed,
+  // but he starts nothing new and wanders until she shows herself.
+  const hidden = p.veil > 0;
+  const toHero = hidden ? e.facing : Math.atan2(p.y - e.y, p.x - e.x);
   const d = dist(e, p);
 
   // From the last phase on, his lantern drips Stygian fire where he walks.
@@ -244,7 +248,13 @@ export function updateCharon(s: GameScene, e: Enemy, dt: number) {
   const a = b.act;
   if (!a) {
     e.facing = rotateToward(e.facing, toHero, 5 * t);
-    const speed = e.def.speed * (b.phase === 3 ? 1.2 : 1) * (s.inSlowZone(e.x, e.y) ? 0.4 : 1);
+    const slow = (s.cls === 'psychopomp' ? psychoSlow(s, e) : 1) * (s.cls === 'huntress' ? huntSlow(s, e) : 1);
+    const speed = e.def.speed * (b.phase === 3 ? 1.2 : 1) * slow * (hidden ? 0.35 : 1);
+    if (hidden) {
+      const side = e.facing + (Math.PI / 2) * b.strafe;
+      s.moveCircle(e, e.def.radius, Math.cos(side) * speed * t, Math.sin(side) * speed * t);
+      return;
+    }
     if (d > 140) s.moveCircle(e, e.def.radius, Math.cos(toHero) * speed * t, Math.sin(toHero) * speed * t);
     else {
       const side = toHero + (Math.PI / 2) * b.strafe;

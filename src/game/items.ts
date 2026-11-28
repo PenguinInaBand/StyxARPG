@@ -75,7 +75,7 @@ export function generateItem(level: number, rarityBonus = 0, cls: ClassId = 'hop
   const base = pick(BASES.filter((b) => !b.cls || b.cls === cls));
   const [lo, hi] = RARITY[rarity].affixes;
   const count = lo + Math.floor(rand() * (hi - lo + 1));
-  const pool = (Object.keys(STATS) as StatKey[]).filter((k) => !(base.type !== 'spear' && base.type !== 'staff' && k === 'damage' && rand() < 0.5));
+  const pool = (Object.keys(STATS) as StatKey[]).filter((k) => !(base.type !== 'spear' && base.type !== 'staff' && base.type !== 'bow' && k === 'damage' && rand() < 0.5));
   const affixes: { key: StatKey; value: number }[] = [];
   while (affixes.length < count && pool.length) {
     const key = pool.splice(Math.floor(rand() * pool.length), 1)[0];

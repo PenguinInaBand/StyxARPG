@@ -42,6 +42,18 @@ const ICONS: Record<SkillId, string> = {
   greyBloom: '<g fill="#f4efe2" stroke="#8a8070" stroke-width=".6"><circle cx="12" cy="6" r="3"/><circle cx="7" cy="10" r="3"/><circle cx="17" cy="10" r="3"/><circle cx="9" cy="15" r="3"/><circle cx="15" cy="15" r="3"/></g><circle cx="12" cy="11" r="2.2" fill="#9fd9c6"/>',
   harvest: '<path d="M5 21 L14 4" stroke="#a99282" stroke-width="2" stroke-linecap="round"/><path d="M14 4 Q22 6 21 14 Q18 8 12 8Z" fill="#e6efe9"/><circle cx="6" cy="9" r="1.6" fill="#9fd9c6"/><circle cx="18" cy="19" r="1.6" fill="#9fd9c6"/>',
   fieldAsphodel: '<path d="M2 20 H22" stroke="#8a8070" stroke-width="1.6"/><g fill="#f4efe2"><circle cx="5" cy="15" r="2.2"/><circle cx="12" cy="11" r="2.6"/><circle cx="19" cy="15" r="2.2"/><circle cx="8.5" cy="7" r="1.8"/><circle cx="16" cy="6" r="1.8"/></g><path d="M5 20 V16 M12 20 V12 M19 20 V16" stroke="#9fd9c6" stroke-width="1.2"/>',
+  looseArrow: '<path d="M4 20 L19 5" stroke="#d8e2ec" stroke-width="1.8" stroke-linecap="round"/><path d="M19 5 L14.5 6 L18 9.5Z" fill="#d8e2ec"/><path d="M4 20 L3 16 M4 20 L8 21 M6 18 L5 14.5 M6 18 L9.5 19" stroke="#8b9bc2" stroke-width="1.5" stroke-linecap="round"/>',
+  volley: '<g stroke="#d8e2ec" stroke-width="1.6" stroke-linecap="round"><path d="M6 2 V13"/><path d="M12 4 V15"/><path d="M18 2 V13"/></g><g fill="#d8e2ec"><path d="M4 12 H8 L6 15.5Z"/><path d="M10 14 H14 L12 17.5Z"/><path d="M16 12 H20 L18 15.5Z"/></g><ellipse cx="12" cy="20" rx="9" ry="2.4" fill="none" stroke="#8b9bc2" stroke-width="1.4"/>',
+  heartseeker: '<path d="M2 12 H19" stroke="#f4e3c0" stroke-width="2.4" stroke-linecap="round"/><path d="M19 8 L23.5 12 L19 16Z" fill="#f4e3c0"/><path d="M11 9 C9 6 5.5 7.5 6.5 10.5 C7.5 13 11 15 11 15 C11 15 14.5 13 15.5 10.5 C16.5 7.5 13 6 11 9Z" fill="#b2442a" opacity=".9"/>',
+  silverMoon: '<path d="M15 3 A9 9 0 1 0 21 17 A7 7 0 1 1 15 3Z" fill="#d8e2ec"/><circle cx="18" cy="6" r="1.2" fill="#d8e2ec"/><circle cx="21" cy="10" r=".9" fill="#d8e2ec"/>',
+  markQuarry: '<circle cx="12" cy="12" r="8.5" fill="none" stroke="#d8e2ec" stroke-width="1.6"/><path d="M12 1.5 V6 M12 18 V22.5 M1.5 12 H6 M18 12 H22.5" stroke="#d8e2ec" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="2.4" fill="#b2442a"/>',
+  snare: '<circle cx="12" cy="13" r="8" fill="none" stroke="#c89344" stroke-width="2"/><g stroke="#f0d189" stroke-width="1.5" stroke-linecap="round"><path d="M12 5 V9 M12 17 V21 M4 13 H8 M16 13 H20 M6.3 7.3 L9 10 M17.7 7.3 L15 10 M6.3 18.7 L9 16 M17.7 18.7 L15 16"/></g>',
+  thornbriar: '<path d="M3 20 Q8 12 12 14 T21 6" fill="none" stroke="#8a7d6a" stroke-width="1.8" stroke-linecap="round"/><g fill="#d8e2ec"><path d="M6.5 15.5 L4 13 L7.8 14Z"/><path d="M10 13.5 L9.5 10 L11.8 13Z"/><path d="M14.5 12.5 L17 13.5 L14.8 10.8Z"/><path d="M18 8.5 L17.5 5 L19.6 8Z"/></g>',
+  hounds: '<path d="M3 15 Q4 9 10 9 L13 6 L14 9 L17 8 L21 11 L18 13 Q16 18 10 18 Q6 18 3 15Z" fill="#2a2438" stroke="#9fd9c6" stroke-width="1.3"/><circle cx="17" cy="10.5" r="1" fill="#9fd9c6"/>',
+  vault: '<path d="M18 20 Q14 2 5 9" fill="none" stroke="#d8e2ec" stroke-width="1.8" stroke-dasharray="3 2" stroke-linecap="round"/><path d="M8 5 L4.5 9.5 L10 10.5" fill="none" stroke="#d8e2ec" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 22 H22" stroke="#8b9bc2" stroke-width="1.6"/>',
+  shadowCloak: '<path d="M12 2.5 C7 6 5 11 6 21 L12 18 L18 21 C19 11 17 6 12 2.5Z" fill="#2a2438" stroke="#8b9bc2" stroke-width="1.5"/><circle cx="10" cy="10" r="1.1" fill="#d8e2ec"/><circle cx="14" cy="10" r="1.1" fill="#d8e2ec"/>',
+  arrowWheel: '<g stroke="#d8e2ec" stroke-width="1.6" stroke-linecap="round"><path d="M12 12 L12 2.5 M12 12 L21.5 12 M12 12 L12 21.5 M12 12 L2.5 12 M12 12 L18.7 5.3 M12 12 L18.7 18.7 M12 12 L5.3 18.7 M12 12 L5.3 5.3"/></g><circle cx="12" cy="12" r="3" fill="#8b9bc2"/>',
+  nightHunt: '<path d="M14 2.5 A9.5 9.5 0 1 0 21.5 15 A7.5 7.5 0 1 1 14 2.5Z" fill="#2a2438" stroke="#8b9bc2" stroke-width="1.3"/><path d="M5 19 L19 5" stroke="#d8e2ec" stroke-width="2" stroke-linecap="round"/><path d="M8 20 L20 8" stroke="#d8e2ec" stroke-width="1.1" stroke-linecap="round" opacity=".6"/>',
   bloodlust: '<path d="M12 2.5 C16 8.5 18.5 11.5 18.5 15 A6.5 6.5 0 0 1 5.5 15 C5.5 11.5 8 8.5 12 2.5Z" fill="#b2442a" stroke="#f0a58c" stroke-width="1.4"/><path d="M9 15.5 A3 3 0 0 0 12 18.5" fill="none" stroke="#ffd9cc" stroke-width="1.4" stroke-linecap="round"/>',
 };
 
@@ -56,6 +68,9 @@ const BRANCH_GLYPH: Record<BranchId, string> = {
   Shades: '<path d="M6 22 V11 A6 6 0 0 1 18 11 V22 L15 19.5 L12 22 L9 19.5Z" fill="currentColor"/>',
   Styx: '<path d="M2 9 Q7 5 12 9 T22 9 M2 15 Q7 11 12 15 T22 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   Asphodel: '<g fill="currentColor"><circle cx="12" cy="6" r="3"/><circle cx="7" cy="10" r="3"/><circle cx="17" cy="10" r="3"/><circle cx="9" cy="15" r="3"/><circle cx="15" cy="15" r="3"/></g>',
+  Bow: '<path d="M7 2.5 Q19 12 7 21.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 2.5 V21.5" stroke="currentColor" stroke-width="1"/><path d="M4 12 H21 M18 9.5 L21 12 L18 14.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  Snares: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4 V8.5 M12 15.5 V20 M4 12 H8.5 M15.5 12 H20"/></g>',
+  Night: '<path d="M15 2.5 A9.5 9.5 0 1 0 21.5 16 A7.5 7.5 0 1 1 15 2.5Z" fill="currentColor"/>',
 };
 const KEYSTONE_GLYPH = '<path d="M12 2.5 L14.6 9 L21.5 9.3 L16.1 13.6 L18 20.5 L12 16.6 L6 20.5 L7.9 13.6 L2.5 9.3 L9.4 9Z" fill="currentColor"/>';
 const ROMAN = ['I', 'II', 'III', 'IV'];
@@ -168,6 +183,11 @@ export class Hud {
       p.aegisHp > 0 ? `<span class="buff blue">Aegis · ${Math.ceil(p.aegisHp)}</span>` : '',
       this.scene.allies.length ? `<span class="buff teal">Summons · ${this.scene.allies.length}</span>` : '',
       p.drainWard > 0 ? `<span class="buff">Asphodel ward · ${Math.ceil(p.drainWard)}</span>` : '',
+      p.veil > 0 ? `<span class="buff night">Cloak of Night · ${p.veil.toFixed(1)}s</span>` : '',
+      p.moon > 0 ? `<span class="buff night">Silver Moon · ${p.moon.toFixed(1)}s</span>` : '',
+      p.lightFeet > 0 ? `<span class="buff">Light Feet · ${p.lightFeet.toFixed(1)}s</span>` : '',
+      this.scene.hounds.length ? `<span class="buff teal">Hounds · ${this.scene.hounds.length}</span>` : '',
+      this.scene.traps.length ? `<span class="buff">Snares · ${this.scene.traps.length}</span>` : '',
     ].join('');
     if (buffs !== this.lastBuffs) { $('buffs').innerHTML = buffs; this.lastBuffs = buffs; }
 

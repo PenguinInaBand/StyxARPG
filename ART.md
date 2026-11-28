@@ -37,12 +37,25 @@ The Hoplite is made of 5 separate parts, which the game moves to animate attacks
 | `hero/psychopomp-tunic.svg` | Dark chiton, shoulders and both hands | |
 | `hero/psychopomp-torch.svg` | Grave torch with a pale river flame | In the left hand, where the shield goes. |
 | `hero/psychopomp-hood.svg` | Hood with an asphodel flower | Drawn on top of everything. |
+| `hero/huntress-bow.svg` | Yew bow with a nocked arrow | Held out in front, where the spear goes. Nudged back when she looses Loose Arrow. |
+| `hero/huntress-cloak.svg` | Short night-blue cloak | Behind the body. |
+| `hero/huntress-tunic.svg` | Short chiton, both arms (left on the bow grip, right drawing the string) | |
+| `hero/huntress-quiver.svg` | Quiver slung over the left shoulder | Where the shield goes. |
+| `hero/huntress-hair.svg` | Braided hair with a silver crescent of Artemis | Drawn on top of everything. |
 
 Stacking order, bottom to top: spear, cloak, tunic, shield, helmet.
 
 ## Psychopomp summons
 
 The Psychopomp's summons reuse the enemy drawings for now, tinted pale: the Shade for shades and for Procession, the Bone Hoplite for the Shade Hoplite, and the Lampad tinted red for the Bound Fury. They'd look best with their own drawings on the same 80 × 80 canvas.
+
+## Huntress hounds
+
+| File | Canvas | Notes |
+| --- | --- | --- |
+| `allies/hound.svg` | 80 × 80, centred, facing up | A black hound of Hecate for Hounds of Hecate. A rough stand-in for now; it would look best redrawn. |
+
+Her arrows, snares, thorns and falling Volley arrows are drawn in code (see below).
 
 ## Enemies
 
@@ -62,8 +75,8 @@ The Psychopomp's summons reuse the enemy drawings for now, tinted pale: the Shad
 | --- | --- | --- |
 | `props/column.svg` | 64 × 64 | Column stump from above. |
 | `props/ferry.svg` | 240 × 80 | Charon's ferry, bow to the right, moored in the river beside his landing. |
-| `items/*.svg` | 64 × 64 | One icon per item type: helmet, breastplate, bracers, greaves, sandals, amulet, ring, spear, shield, staff, censer, kerykeion, torch. The interface adds a coloured frame for rarity, so don't draw rarity into the icon. |
+| `items/*.svg` | 64 × 64 | One icon per item type: helmet, breastplate, bracers, greaves, sandals, amulet, ring, spear, shield, staff, censer, kerykeion, torch, bow, quiver. The interface adds a coloured frame for rarity, so don't draw rarity into the icon. |
 
 ## Drawn in code (not art files)
 
-The floor, the river, the torchlight and dark edges, the fresco grain, coins, draughts, javelins and spell effects are made in `src/game/textures.ts`. They can become art files later if you want to draw them.
+The floor, the river, the torchlight and dark edges, the fresco grain, coins, draughts, javelins, arrows and spell effects are made in `src/game/textures.ts`. They can become art files later if you want to draw them.
