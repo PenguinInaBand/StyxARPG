@@ -15,6 +15,7 @@ import { castPsychopomp, drawPsychopomp, enemyTarget, fieldSoothes, hitAlly, psy
 import { castHuntress, drawHuntress, huntDamageMult, huntDodgeMult, huntEvades, huntOnDodge, huntOnKill, huntSlow, updateHuntress, type HZone, type Hound, type Trap } from './huntress';
 import { ELITE_CHANCE, ELITE_REWARD, absorb, cooldownMult, drawElites, eliteIndex, makeElite, onEliteDeath, onEliteHit, rollMods, updateElite, updateHazards, type EliteState, type Hazard } from './elites';
 import { log } from '../logger';
+import { bossTakeHit, callFerryman, confine, createLanding, drawBoss, endFightOnDeath, onCharonDeath, spawnBlocked, updateCharon, updateLanding, type BossFight, type BossState } from './boss';
 
 export const WORLD_W = 2600;
 export const WORLD_H = 1800;
@@ -52,6 +53,10 @@ export interface Enemy {
   /** The hero's level when it spawned. Sets its health, damage and experience. */
   level: number;
   elite?: EliteState;
+  /** Only Charon has this. */
+  boss?: BossState;
+  /** Called up by Charon: may cross into his arena. */
+  bossAdd?: boolean;
   // Psychopomp effects on enemies.
   curse: Curse | null;
   wither: Drain | null;
@@ -149,6 +154,7 @@ export class GameScene extends Phaser.Scene {
   walls: Wall[] = [];
   zones: Zone[] = [];
   tethers: Tether[] = [];
+  bossFight!: BossFight;
   readonly cls: ClassId = currentClass();
   fx!: Phaser.GameObjects.Graphics;
   hud!: Hud;
@@ -207,6 +213,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.player = new Player(this, PLAYER_SPAWN.x, PLAYER_SPAWN.y, this.cls);
+    this.bossFight = createLanding(this, 0);
     this.loadProgress();
     this.time.addEvent({ delay: 10000, loop: true, callback: () => this.saveProgress() });
     window.addEventListener('pagehide', () => this.saveProgress());
@@ -277,6 +284,7 @@ export class GameScene extends Phaser.Scene {
     kb.on('keydown-SPACE', () => this.dodge());
     kb.on('keydown-Q', () => this.drinkDraught());
     kb.on('keydown-I', () => this.hud.toggleInventory());
+    kb.on('keydown-E', () => callFerryman(this));
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (!this.started || this.paused || this.player.dead) return;
@@ -355,7 +363,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Slow Time and Tangled make enemies move and attack slower. */
-  private enemyTimeScale(e: Enemy) {
+  enemyTimeScale(e: Enemy) {
     let s = 1;
     if (this.inSlowZone(e.x, e.y)) s *= 0.4;
     if (e.tether && this.up('thread', 0)) s *= 0.6;
@@ -432,6 +440,7 @@ export class GameScene extends Phaser.Scene {
     this.updateWalls(dt);
     updateOracle(this, dt);
     updateHazards(this, dt);
+    updateLanding(this, dt);
     if (this.cls === 'psychopomp') updatePsychopomp(this, dt);
     if (this.cls === 'huntress') updateHuntress(this, dt);
     this.updateLoot();
@@ -600,6 +609,7 @@ export class GameScene extends Phaser.Scene {
       const d = Math.hypot(ddx, ddy), min = r + COLUMN_R;
       if (d < min && d > 0.001) { obj.x = cx + (ddx / d) * min; obj.y = cy + (ddy / d) * min; }
     }
+    confine(this, obj, r);
     // Bronze Wall stops enemies but lets the hero through.
     if (obj === this.player?.container) return;
     for (const w of this.walls) {
@@ -1027,6 +1037,7 @@ export class GameScene extends Phaser.Scene {
     if (crit) dmg *= 1 + p.stats.critDmg;
     dmg = Math.max(1, Math.round(dmg));
     if (e.elite) dmg = Math.round(absorb(this, e, dmg));
+    if (e.boss) { dmg = bossTakeHit(this, e, dmg); if (dmg <= 0) return; }
     e.hp -= dmg;
     // Thread of Fate: share the hit with every other bound enemy.
     if (e.tether && !opts.shared) {
@@ -1037,7 +1048,7 @@ export class GameScene extends Phaser.Scene {
     this.floatText(e.x + (Math.random() - 0.5) * 20, e.y - 24, `${dmg}`, crit ? '#f0d189' : opts.dot ? '#d9826a' : '#ece3d2', crit ? 26 : opts.dot ? 14 : 18);
     e.sprite.setTintFill(0xfff4dc);
     this.time.delayedCall(70, () => { if (e.alive && e.sprite.active) e.sprite.clearTint(); });
-    if (opts.knock) e.knock = { vx: opts.knock.x, vy: opts.knock.y, t: 0.18 };
+    if (opts.knock && !e.boss) e.knock = { vx: opts.knock.x, vy: opts.knock.y, t: 0.18 };
     if (opts.stun) {
       e.stun = opts.stun;
       e.state = 'recover';
@@ -1107,6 +1118,20 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Removes an enemy without a kill: no experience or loot. Its pack still counts down, so the shore refills. */
+  dismissEnemy(e: Enemy) {
+    if (!e.alive) return;
+    e.alive = false;
+    e.glow?.destroy();
+    if (e.elite) { e.elite.aura.destroy(); e.elite.label.destroy(); }
+    this.tweens.add({ targets: e.sprite, alpha: 0, duration: 400, onComplete: () => e.sprite.destroy() });
+    const count = this.packCounts.get(e.pack);
+    if (count !== undefined) {
+      if (count <= 1) { this.packCounts.delete(e.pack); this.respawnTimers.push(8); }
+      else this.packCounts.set(e.pack, count - 1);
+    }
+  }
+
   killEnemy(e: Enemy) {
     if (!e.alive) return;
     e.alive = false;
@@ -1128,6 +1153,7 @@ export class GameScene extends Phaser.Scene {
     if (this.sr('feast')) this.heal(this.player.stats.maxHealth * 0.02 * this.sr('feast'));
     if (this.player.bloodlust > 0 && this.up('bloodlust', 0)) this.player.bloodlust += 1;
 
+    if (e.boss) { onCharonDeath(this, e); return; }
     if (e.summoned) return;
     const lvl = this.player.level;
     if (e.elite) {
@@ -1178,6 +1204,7 @@ export class GameScene extends Phaser.Scene {
     this.leftHeld = this.rightHeld = false;
     this.tweens.add({ targets: p.container, alpha: 0.35, duration: 400 });
     log('DEATH', `at ${Math.round(p.x)},${Math.round(p.y)}`);
+    endFightOnDeath(this);
     const lost = Math.floor(p.obols * 0.1);
     p.obols -= lost;
     this.hud.showDeath(lost);
@@ -1211,7 +1238,7 @@ export class GameScene extends Phaser.Scene {
       cy = BANK_Y + 140 + Math.random() * (WORLD_H - BANK_Y - 220);
       const farFromPlayer = Phaser.Math.Distance.Between(cx, cy, this.player.x, this.player.y) > 650;
       const farFromPacks = this.enemies.every((e) => !e.alive || Phaser.Math.Distance.Between(cx, cy, e.x, e.y) > 300);
-      if (farFromPlayer && farFromPacks) break;
+      if (farFromPlayer && farFromPacks && !spawnBlocked(this, cx, cy)) break;
     }
     const id = this.nextPackId++;
     log('SPAWN', `pack ${id}: ${comp.join(', ')} at ${Math.round(cx)},${Math.round(cy)}`);
@@ -1282,6 +1309,7 @@ export class GameScene extends Phaser.Scene {
           if (!e.alive) continue;
         }
       }
+      if (e.boss) { updateCharon(this, e, dt); this.syncEnemy(e); continue; }
 
       if (e.knock) {
         this.moveCircle(e, def.radius, e.knock.vx * dt, e.knock.vy * dt);
@@ -1475,7 +1503,7 @@ export class GameScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- loot
 
-  private dropLoot(kind: Loot['kind'], x: number, y: number, amount: number, item?: Item) {
+  dropLoot(kind: Loot['kind'], x: number, y: number, amount: number, item?: Item) {
     const extra: Phaser.GameObjects.GameObject[] = [];
     let sprite: Phaser.GameObjects.Image;
     if (kind === 'item' && item) {
@@ -1762,6 +1790,7 @@ export class GameScene extends Phaser.Scene {
       equipped: p.equipped, bag: p.bag, shop: { stock: this.shopStock, level: this.shopLevel, buyback: this.buyback, freeRestocks: this.freeRestocks },
       tree: { ranks: p.ranks, upgrades: p.upgrades, loadout: p.loadout },
       settings: { autoSalvage: this.autoSalvage },
+      bosses: { charon: this.bossFight.kills },
     });
   }
 
@@ -1780,6 +1809,7 @@ export class GameScene extends Phaser.Scene {
       this.shopLevel = data.shop.level;
       this.buyback = data.shop.buyback ?? [];
       this.freeRestocks = data.shop.freeRestocks ?? 0;
+      this.bossFight.kills = data.bosses?.charon ?? 0;
       if (data.settings?.autoSalvage) this.autoSalvage = { ...this.autoSalvage, ...data.settings.autoSalvage };
       // Saves from before the skill tree start with every point unspent.
       if (data.tree) {
@@ -1819,7 +1849,7 @@ export class GameScene extends Phaser.Scene {
         g.slice(e.x, e.y, e.def.attackRange + e.def.radius + 10, e.facing - 0.7, e.facing + 0.7, false);
         g.fillPath();
       }
-      if (e.hp < e.maxHp && !e.elite) {
+      if (e.hp < e.maxHp && !e.elite && !e.boss) {
         const w = e.def.radius * 2.2, x = e.x - w / 2, y = e.y - e.def.radius - 16;
         g.fillStyle(0x0f0b08, 0.85); g.fillRect(x - 1, y - 1, w + 2, 6);
         g.fillStyle(0xb2442a, 1); g.fillRect(x, y, w * Math.max(0, e.hp / e.maxHp), 4);
@@ -1835,6 +1865,7 @@ export class GameScene extends Phaser.Scene {
     }
     drawOracle(this, g);
     drawElites(this, g);
+    drawBoss(this, g);
     if (this.cls === 'psychopomp') drawPsychopomp(this, g);
     if (this.cls === 'huntress') drawHuntress(this, g);
     // Bronze Wall: a row of round shields, drawn in code until there is art for it.

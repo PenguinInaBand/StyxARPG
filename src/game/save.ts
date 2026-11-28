@@ -22,6 +22,8 @@ export interface SaveData {
   bag: (Item | null)[];
   shop: { stock: (Item | null)[]; level: number; buyback?: Item[]; freeRestocks?: number };
   settings?: { autoSalvage?: { common: boolean; blessed: boolean } };
+  /** Bosses this hero has beaten. Missing in saves from before Charon. */
+  bosses?: { charon?: number };
   /** Missing in saves made before the skill tree. */
   tree?: { ranks: Partial<Record<NodeId, number>>; upgrades: Partial<Record<SkillId, 0 | 1>>; loadout: Record<BarSlot, SkillId | null> };
 }

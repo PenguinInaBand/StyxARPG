@@ -2,7 +2,7 @@
 
 A top-down action RPG set on the shores of the river Styx, styled like a Renaissance painting. It runs in the browser.
 
-This is the **playable core**: four classes (the Hoplite, the Oracle, the Psychopomp and the Huntress), each with a full skill tree, three enemy types plus elites, loot with random stats, unique items, an inventory and a merchant. The design doc covers the full plan, including the Charon boss.
+This is the **playable core**: four classes (the Hoplite, the Oracle, the Psychopomp and the Huntress), each with a full skill tree, three enemy types plus elites, the Charon boss fight, loot with random stats, unique items, an inventory and a merchant. The design doc covers the full plan.
 
 ## Classes
 
@@ -43,6 +43,22 @@ About one pack in five brings an **elite**: its toughest member, larger, with a 
 
 An elite gives 4 times the experience and gold, always drops an item with much better odds of heroic and unique, often drops a second, and sometimes a draught. Shades called by a Mourning elite drop nothing.
 
+## Charon
+
+Charon waits at **Charon's Landing**, the stone jetty on the riverbank straight north of where you start. Stand on the calling stone and press **E** to call him. He's scaled to your level like every other enemy, so you can fight him whenever you like, though level 5 or so with a few skills learned is a fair start.
+
+When he lands, the shore's enemies scatter and a ring of river mist closes around the landing. You can't leave it, and nothing from outside comes in, until one of you falls. His health bar sits at the top of the screen. Every attack is telegraphed in verdigris before it lands, and a dodge roll passes through any of them.
+
+| Phase | Health | What he adds |
+| --- | --- | --- |
+| 1, The Toll | 100% to 66% | **Oar sweep:** a wide arc in front of him. **Pole slam:** a ring under your feet that fills, then bursts. |
+| 2, The Crossing | 66% to 33% | Calls four shades. Slams come down in three places. **River surge:** three waves of Styx water along marked lanes (columns block them). **Glide:** he pushes off and rushes down a marked line. |
+| 3, No Coin, No Crossing | below 33% | Calls Bone Hoplites and shades. Faster wind-ups, five surge lanes, his lantern drips Stygian fire, and **Toll of souls:** two rings of soulfire bursting outward. |
+
+He's immune for a moment as each phase starts (his bar turns grey). Stuns interrupt whatever he's winding up, but only for half a second, and he shrugs off stuns for 4 seconds afterwards. He can't be knocked back.
+
+Beating him gives about a level of experience, a large purse, two draughts, two items with elite odds, and one prize item that's always heroic or unique: an even chance of unique, and your first victory with each hero always gives a unique. The ferry then leaves and comes back after 90 seconds. If you fall, he goes back to his ferry, the fight resets, and you can call him again a few seconds later. His art is `public/assets/enemies/charon.svg` and the ferry is `public/assets/props/ferry.svg`; the fight is in `src/game/boss.ts`.
+
 ## Play it locally
 
 You need [Node.js](https://nodejs.org/) 20 or newer.
@@ -65,6 +81,7 @@ Then open the address it prints, usually http://localhost:5173.
 | K | Skill tree |
 | Space | Dodge roll |
 | Q | Drink a healing draught |
+| E | Call the ferryman, standing at Charon's Landing |
 | I | Inventory and the merchant. Double-click to equip, unequip or buy; right-click to salvage. The merchant keeps your last 8 salvaged items to buy back (open **Buy back** under the merchant's stock), and each level up earns a free restock. Tick **Auto-salvage** under the bag to turn common or blessed items into obols as you pick them up. |
 | P or Esc | Pause |
 
@@ -87,6 +104,7 @@ The workflow in `.github/workflows/deploy.yml` builds and publishes the game eve
 | `public/assets/` | All the art. Replace these files with your own drawings. See [ART.md](ART.md). |
 | `src/data/` | Plain data: skills, enemies, items, uniques and the art list. Tuning happens here. |
 | `src/game/GameScene.ts` | The game itself: movement, combat, enemies, loot. |
+| `src/game/boss.ts` | Charon: his landing, attacks, phases and rewards. |
 | `src/game/player.ts` | The hero's stats and gear. |
 | `src/game/items.ts` | Random item generation. |
 | `src/game/textures.ts` | Floor, lighting, grain and small effects drawn in code. |
