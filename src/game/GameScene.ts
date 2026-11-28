@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ART, ART_RES } from '../data/art';
-import { ENEMIES, PACKS, enemyDamage, enemyHealth, enemyXp, type EnemyDef, type EnemyId } from '../data/enemies';
+import { ENEMIES, PACKS, bossHealth, enemyDamage, enemyHealth, enemyXp, extraShades, packsAlive, type EnemyDef, type EnemyId } from '../data/enemies';
 import { RARITY, type Slot } from '../data/items';
 import { SKILL_BY_ID, SPEED_SCALED, rankScale, type BarSlot, type SkillId } from '../data/skills';
 import { resetCost, type NodeId } from '../data/tree';
@@ -21,7 +21,6 @@ export const WORLD_W = 2600;
 export const WORLD_H = 1800;
 export const BANK_Y = 290;
 const PLAYER_SPAWN = { x: 1300, y: 1450 };
-const PACKS_ALIVE = 7;
 export const SHOP_SIZE = 8;
 const BUYBACK_SIZE = 8;
 /** How far the camera is zoomed in. Art is loaded at 2x, so it stays sharp up to about 2. */
@@ -229,7 +228,7 @@ export class GameScene extends Phaser.Scene {
     this.scale.on('resize', () => this.resize());
 
     this.setupInput();
-    for (let i = 0; i < PACKS_ALIVE; i++) this.spawnPack();
+    for (let i = 0; i < packsAlive(this.player.level); i++) this.spawnPack();
     this.hud.bind(this);
   }
 
@@ -1231,7 +1230,8 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------- enemies
 
   private spawnPack() {
-    const comp = PACKS[Math.floor(Math.random() * PACKS.length)];
+    const comp: EnemyId[] = [...PACKS[Math.floor(Math.random() * PACKS.length)]];
+    for (let i = extraShades(this.player.level); i > 0; i--) comp.push('shade');
     let cx = 0, cy = 0;
     for (let tries = 0; tries < 40; tries++) {
       cx = 120 + Math.random() * (WORLD_W - 240);
@@ -1257,7 +1257,7 @@ export class GameScene extends Phaser.Scene {
     const baseScale = def.scale / ART_RES;
     const sprite = this.add.image(x, y, def.art).setScale(baseScale).setDepth(DEPTH.enemies).setAlpha(0);
     this.tweens.add({ targets: sprite, alpha: 1, duration: 500 });
-    const maxHp = enemyHealth(def, lvl);
+    const maxHp = id === 'charon' ? bossHealth(def, lvl) : enemyHealth(def, lvl);
     const e: Enemy = {
       def, level: lvl, sprite, x, y, hp: maxHp, maxHp, damage: enemyDamage(def, lvl),
       state: 'idle', timer: Math.random(), facing: Math.random() * Math.PI * 2, stun: 0, knock: null, alive: true, pack, baseScale,
@@ -1424,6 +1424,10 @@ export class GameScene extends Phaser.Scene {
       this.respawnTimers[i] -= dt;
       if (this.respawnTimers[i] <= 0) { this.respawnTimers.splice(i, 1); this.spawnPack(); }
     }
+    // When the hero levels into a denser shore, the new packs arrive a couple of seconds apart rather than all at once.
+    if (this.packCounts.size + this.respawnTimers.length < packsAlive(this.player.level)) {
+      this.respawnTimers.push(2 + 2 * this.respawnTimers.length);
+    }
   }
 
   // ---------------------------------------------------------------- projectiles, pools
@@ -1553,7 +1557,7 @@ export class GameScene extends Phaser.Scene {
     if (p.dead) return;
     for (const l of this.loot) {
       const d = Phaser.Math.Distance.Between(l.x, l.y, p.x, p.y);
-      const reach = l.kind === 'item' ? 34 : 48;
+      const reach = l.kind === 'item' ? 68 : 96;
       if (d > reach) continue;
       if (l.kind === 'obol') { p.obols += l.amount; this.floatText(l.x, l.y - 10, `+${l.amount} obols`, '#e0b454', 14); }
       else if (l.kind === 'draught') {

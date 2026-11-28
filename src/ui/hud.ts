@@ -89,6 +89,7 @@ export class Hud {
   private scene!: GameScene;
   private slots: { key: 'LMB' | BarSlot; el: HTMLElement; cd: HTMLElement; num: HTMLElement; wasCooling: boolean }[] = [];
   private treeWasPaused = false;
+  private invWasPaused = false;
   private pointsHinted = false;
   private resourceSet = false;
   private fadeTargets: HTMLElement[] = [];
@@ -121,7 +122,7 @@ export class Hud {
     // Pause and Escape are handled here rather than in the game, so they still work while the game is paused.
     window.addEventListener('keydown', (ev) => {
       if (!this.scene.started || !$('death').hidden) return;
-      if (ev.key === 'p' || ev.key === 'P') { if ($('tree').hidden) this.togglePause(); }
+      if (ev.key === 'p' || ev.key === 'P') { if ($('tree').hidden && $('inventory').hidden) this.togglePause(); }
       else if (ev.key === 'k' || ev.key === 'K') { if ($('paused').hidden) this.toggleTree(); }
       else if (ev.key === 'Escape') {
         if (!$('tree').hidden) this.toggleTree(false);
@@ -273,8 +274,9 @@ export class Hud {
   }
 
   togglePause(force?: boolean) {
-    const paused = force ?? !this.scene.paused;
-    this.scene.setPaused(paused);
+    const paused = force ?? $('paused').hidden;
+    // Resuming from the pause menu leaves the game paused if the inventory or skill tree is still open.
+    this.scene.setPaused(paused || !$('inventory').hidden || !$('tree').hidden);
     $('paused').hidden = !paused;
     this.hideTooltip();
   }
@@ -287,16 +289,25 @@ export class Hud {
     this.hideTooltip();
   }
 
+  /** The inventory pauses combat while it is open, like the skill tree. */
   toggleInventory() {
     if (!$('tree').hidden) this.toggleTree(false);
     const inv = $('inventory');
-    inv.hidden = !inv.hidden;
-    if (!inv.hidden) this.refreshInventory();
-    this.hideTooltip();
+    if (inv.hidden) {
+      inv.hidden = false;
+      this.invWasPaused = this.scene.paused;
+      this.scene.setPaused(true);
+      this.refreshInventory();
+      this.hideTooltip();
+    } else this.closePanels();
   }
 
   closePanels() {
-    $('inventory').hidden = true;
+    const inv = $('inventory');
+    if (!inv.hidden) {
+      inv.hidden = true;
+      if (!this.invWasPaused && $('paused').hidden) this.scene.setPaused(false);
+    }
     this.hideTooltip();
   }
 
@@ -522,11 +533,11 @@ export class Hud {
     if (open === !tree.hidden) return;
     tree.hidden = !open;
     if (open) {
-      $('inventory').hidden = true;
+      this.closePanels();
       this.treeWasPaused = this.scene.paused;
       this.scene.setPaused(true);
       this.refreshTree();
-    } else if (!this.treeWasPaused) {
+    } else if (!this.treeWasPaused && $('paused').hidden) {
       this.scene.setPaused(false);
     }
     this.hideTooltip();
