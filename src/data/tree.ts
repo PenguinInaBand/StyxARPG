@@ -1,8 +1,8 @@
 import type { ClassId } from './classes';
 import { SKILLS, type BranchId, type SkillId } from './skills';
 
-// Each class's skill tree: three branches, each with 4 active skills (see skills.ts),
-// 6 passives and 1 keystone. Tiers open as you spend points anywhere in the class's tree.
+// Each class's skill tree: three branches, each with a basic attack and 4 active skills (see skills.ts),
+// 6 passives and 1 keystone. Tiers open as the hero levels up.
 
 export type PassiveId =
   | 'drill' | 'bronzeSkin' | 'counterstroke' | 'resolve' | 'unbroken' | 'standFirm'
@@ -38,8 +38,8 @@ export interface PassiveDef {
   text: (rank: number) => string;
 }
 
-/** Points that must already be spent in the tree before each tier opens. */
-export const TIER_POINTS = [0, 5, 12, 20] as const;
+/** The hero level each tier opens at, by tier (0 is the basic attacks). Points spent no longer matter. */
+export const TIER_LEVELS = [1, 1, 3, 6, 10] as const;
 /** Two skill points per level: 2 at level 1, 40 at level 20. The tree holds far more ranks than that. */
 export const pointsForLevel = (level: number) => level * 2;
 /** Resetting the tree is free up to level 5, then costs obols. */
@@ -215,10 +215,10 @@ export const PASSIVES: PassiveDef[] = [
 
 export const PASSIVE_BY_ID = Object.fromEntries(PASSIVES.map((p) => [p.id, p])) as Record<PassiveId, PassiveDef>;
 
-export interface TreeNode { id: NodeId; cls: ClassId; branch: BranchId; tier: number; maxRank: number; kind: 'active' | 'passive' | 'keystone' }
+export interface TreeNode { id: NodeId; cls: ClassId; branch: BranchId; tier: number; maxRank: number; kind: 'active' | 'passive' | 'keystone'; basic?: boolean }
 
 export const NODES: TreeNode[] = [
-  ...SKILLS.map((s) => ({ id: s.id as NodeId, cls: s.cls, branch: s.branch, tier: s.tier, maxRank: s.maxRank, kind: 'active' as const })),
+  ...SKILLS.map((s) => ({ id: s.id as NodeId, cls: s.cls, branch: s.branch, tier: s.tier, maxRank: s.maxRank, kind: 'active' as const, basic: !!s.basic })),
   ...PASSIVES.map((p) => ({ id: p.id as NodeId, cls: p.cls, branch: p.branch, tier: p.tier, maxRank: p.maxRank, kind: p.keystone ? 'keystone' as const : 'passive' as const })),
 ];
 export const NODE_BY_ID = Object.fromEntries(NODES.map((n) => [n.id, n])) as Record<NodeId, TreeNode>;

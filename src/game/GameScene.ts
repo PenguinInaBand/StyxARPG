@@ -3,7 +3,7 @@ import { ART, ART_RES } from '../data/art';
 import { ENEMIES, PACKS, enemyDamage, enemyHealth, enemyXp, type EnemyDef, type EnemyId } from '../data/enemies';
 import { RARITY, type Slot } from '../data/items';
 import { SKILL_BY_ID, SPEED_SCALED, rankScale, type BarSlot, type SkillId } from '../data/skills';
-import { resetCost, type NodeId } from '../data/tree';
+import { TIER_LEVELS, resetCost, type NodeId } from '../data/tree';
 import { currentClass, type ClassId } from '../data/classes';
 import { castOracle, drawOracle, oracleDamageMult, oracleOnKill, updateOracle, type Zone, type Tether } from './oracle';
 import type { Hud } from '../ui/hud';
@@ -11,7 +11,7 @@ import { buyPrice, generateItem, refreshUnique, reserveUids, salvageValue, sortI
 import { clearSave, loadSave, writeSave } from './save';
 import { BAG_SIZE, MAX_DRAUGHTS, MAX_LEVEL, Player, TOLL_MAX, xpToNext } from './player';
 import { makeTextures } from './textures';
-import { castPsychopomp, drawPsychopomp, enemyTarget, fieldSoothes, hitAlly, psychoDamageMult, psychoOnKill, psychoSlow, updatePsychopomp, type Ally, type Curse, type Drain, type PZone } from './psychopomp';
+import { castPsychopomp, drawPsychopomp, enemyTarget, fieldSoothes, glideEnd, glideHit, hitAlly, psychoDamageMult, psychoOnKill, psychoSlow, updatePsychopomp, type Ally, type Curse, type Drain, type PZone } from './psychopomp';
 import { castHuntress, drawHuntress, huntDamageMult, huntDodgeMult, huntEvades, huntOnDodge, huntOnKill, huntSlow, updateHuntress, type HZone, type Hound, type Trap } from './huntress';
 import { ELITE_CHANCE, ELITE_REWARD, absorb, cooldownMult, drawElites, eliteIndex, makeElite, onEliteDeath, onEliteHit, rollMods, updateElite, updateHazards, type EliteState, type Hazard } from './elites';
 import { log } from '../logger';
@@ -374,20 +374,24 @@ export class GameScene extends Phaser.Scene {
   up(id: SkillId, choice: 0 | 1) { return this.player.upgrade(id) === choice; }
   /** Area bonus from Wide Swings. */
   area() { return 1 + 0.08 * this.sr('wideSwings'); }
-  /** The left-click skill: Thrust for the Hoplite, Sunbolt for the Oracle. */
-  get primary(): SkillId { return this.player.info.primary; }
+  /** The left-click skill: whichever basic attack the hero has picked in the skill tree. */
+  get primary(): SkillId { return this.player.basic; }
 
   /** How close an enemy must be for the left-click skill to reach it. */
   thrustReach() {
-    if (this.cls === 'oracle') return SKILL_BY_ID.sunbolt.range - 60;
-    if (this.cls === 'psychopomp') return SKILL_BY_ID.styxTouch.range - 60;
-    if (this.cls === 'huntress') return SKILL_BY_ID.looseArrow.range - 60;
-    if (this.sr('returningSpear')) return 300;
-    return SKILL_BY_ID.thrust.range * (1 + 0.06 * this.sr('longShaft')) * (this.up('thrust', 0) ? 1.3 : 1);
+    const id = this.primary;
+    if (id === 'thrust') {
+      if (this.sr('returningSpear')) return 300;
+      return SKILL_BY_ID.thrust.range * (1 + 0.06 * this.sr('longShaft')) * (this.up('thrust', 0) ? 1.3 : 1);
+    }
+    const def = SKILL_BY_ID[id];
+    // Melee basics (a cone) reach their full range; missiles are fired from a little closer than they fly.
+    return def.arc ? def.range : def.range - 60;
   }
   private attackSpeedFor(id: SkillId) {
     const p = this.player;
-    return p.stats.attackSpeed + (p.bloodlust > 0 ? 0.3 : 0) + (id === 'thrust' && this.up('thrust', 1) ? 0.2 : 0);
+    return p.stats.attackSpeed + (p.bloodlust > 0 ? 0.3 : 0) + (id === 'thrust' && this.up('thrust', 1) ? 0.2 : 0)
+      + (id === 'moonKnives' && this.up('moonKnives', 1) ? 0.25 : 0);
   }
   /** Resource a skill costs: doubled by Unbreakable Oath, halved under the Huntress's Silver Moon. */
   skillCost(id: SkillId) {
@@ -399,7 +403,9 @@ export class GameScene extends Phaser.Scene {
   cooldownTotal(id: SkillId) {
     const def = SKILL_BY_ID[id];
     if (id === 'raiseShade' && this.sr('legion')) return 0.25;
-    return SPEED_SCALED.includes(id) ? def.cooldown / (1 + this.attackSpeedFor(id)) : def.cooldown * (1 - this.player.stats.cdr);
+    if (SPEED_SCALED.includes(id)) return def.cooldown / (1 + this.attackSpeedFor(id));
+    const base = def.cooldown - (id === 'poleVault' && this.up('poleVault', 0) ? 2 : 0) - (id === 'sunstep' && this.up('sunstep', 1) ? 3 : 0);
+    return base * (1 - this.player.stats.cdr);
   }
 
   // ---------------------------------------------------------------- update
@@ -471,6 +477,7 @@ export class GameScene extends Phaser.Scene {
     p.warcry = Math.max(0, p.warcry - dt);
     p.lockFacing = Math.max(0, p.lockFacing - dt);
     p.aspis = Math.max(0, p.aspis - dt);
+    p.rimGuard = Math.max(0, p.rimGuard - dt);
     p.bloodlust = Math.max(0, p.bloodlust - dt);
     p.lustWindow -= dt;
     if (p.lustWindow <= 0) { p.lustWindow = 1; p.lustHealed = 0; }
@@ -492,7 +499,12 @@ export class GameScene extends Phaser.Scene {
     if (p.dash) {
       const d = p.dash;
       this.moveCircle(p.container, p.radius, d.vx * dt, d.vy * dt);
-      if (d.kind === 'charge' || d.kind === 'skewer') {
+      if (d.kind === 'glide') {
+        for (const e of this.enemies) {
+          if (!e.alive || d.hit.has(e)) continue;
+          if (Phaser.Math.Distance.Between(e.x, e.y, p.x, p.y) < e.def.radius + p.radius + 14) { d.hit.add(e); glideHit(this, e, Math.atan2(d.vy, d.vx)); }
+        }
+      } else if (d.kind === 'charge' || d.kind === 'skewer') {
         for (const e of this.enemies) {
           if (!e.alive || d.hit.has(e)) continue;
           if (Phaser.Math.Distance.Between(e.x, e.y, p.x, p.y) < e.def.radius + p.radius + 12) {
@@ -513,7 +525,7 @@ export class GameScene extends Phaser.Scene {
             }
           }
         }
-      } else if (d.kind === 'leap' && d.land) {
+      } else if ((d.kind === 'leap' || d.kind === 'poleVault') && d.land) {
         // Rise and fall over the jump.
         const prog = 1 - d.t / d.land.total;
         p.container.setScale(1 + Math.sin(prog * Math.PI) * 0.28);
@@ -525,6 +537,8 @@ export class GameScene extends Phaser.Scene {
       if (d.t <= 0) {
         p.dash = null;
         if (d.kind === 'leap') this.leapLanding();
+        if (d.kind === 'poleVault') this.poleVaultLanding(Math.atan2(d.vy, d.vx));
+        if (d.kind === 'glide') glideEnd(this, d.hit.size);
       }
       return;
     }
@@ -639,10 +653,10 @@ export class GameScene extends Phaser.Scene {
     if (cost > p.valor) { this.hud.flashSkill(id); return; }
     const st = p.stats;
     p.valor -= cost;
-    if (id !== 'thrust') log('SKILL', def.name);
+    if (!def.basic) log('SKILL', def.name);
     p.cooldowns[id] = this.cooldownTotal(id);
     p.setFacing(angle);
-    p.lockFacing = id === 'thrust' ? 0.2 : 0.3;
+    p.lockFacing = def.basic ? 0.2 : 0.3;
     const rank = this.sr(id);
     const dmg = st.weaponDamage * def.mult * rankScale(rank);
     if (this.sr('midday')) {
@@ -685,6 +699,52 @@ export class GameScene extends Phaser.Scene {
           });
         }
         if (p.empoweredThrust) this.payToll(angle);
+        break;
+      }
+      case 'shieldRim': {
+        const range = def.range * this.area();
+        this.tweens.add({ targets: p.parts.shield, y: -14, duration: 70, yoyo: true });
+        this.arcFlash(p.x, p.y, angle, range, def.arc, 0xd6a24e);
+        const daze = this.up('shieldRim', 0);
+        this.time.delayedCall(60, () => {
+          const n = this.hitArc(p.x, p.y, angle, range, def.arc, dmg, {
+            knockback: 160,
+            onHit: daze ? (e) => { if (e.alive && Math.random() < 0.2) { e.stun = Math.max(e.stun, 1); e.state = 'recover'; e.timer = 0.2; e.glow?.setVisible(false); } } : undefined,
+          });
+          if (n > 0) { this.gainValor(st.valorPerHit); if (this.up('shieldRim', 1)) p.rimGuard = 1.5; }
+        });
+        if (p.empoweredThrust) this.payToll(angle);
+        break;
+      }
+      case 'cleave': {
+        const spear = p.parts.spear;
+        spear.angle = -60;
+        this.tweens.add({ targets: spear, angle: 60, duration: 170, onComplete: () => { spear.angle = 0; } });
+        const range = def.range * this.area();
+        this.arcFlash(p.x, p.y, angle, range, def.arc, 0xe0a07a);
+        const rend = this.up('cleave', 0), butcher = this.up('cleave', 1);
+        this.time.delayedCall(80, () => {
+          const n = this.hitArc(p.x, p.y, angle, range, def.arc, dmg, {
+            mult: butcher ? (e) => (e.hp < e.maxHp / 2 ? 1.3 : 1) : undefined,
+            onHit: rend ? (e) => { e.bleed = { dmg: (st.weaponDamage * 0.5) / 6, ticks: 6, timer: 0.5 }; } : undefined,
+          });
+          if (n > 0) this.gainValor(st.valorPerHit);
+        });
+        if (p.empoweredThrust) this.payToll(angle);
+        break;
+      }
+      case 'poleVault': {
+        const w = this.worldPointer();
+        const dist = Math.max(60, Math.min(def.range, Phaser.Math.Distance.Between(p.x, p.y, w.x, w.y)));
+        const total = 0.36;
+        const speed = dist / total;
+        p.dash = {
+          vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, t: total, kind: 'poleVault', hit: new Set(), trailTimer: 0,
+          land: { x: p.x + Math.cos(angle) * dist, y: p.y + Math.sin(angle) * dist, total },
+        };
+        p.invuln = Math.max(p.invuln, total + 0.05);
+        this.animSpear();
+        this.clearOrders();
         break;
       }
       case 'sweep': {
@@ -845,6 +905,18 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.shake(160, 0.006);
   }
 
+  private poleVaultLanding(angle: number) {
+    const p = this.player;
+    const def = SKILL_BY_ID.poleVault;
+    p.container.setScale(1);
+    const dmg = p.stats.weaponDamage * def.mult * rankScale(this.sr('poleVault'));
+    this.animSpear();
+    this.arcFlash(p.x, p.y, angle, 110, def.arc, 0xf3ead8);
+    const n = this.hitArc(p.x, p.y, angle, 110, def.arc, dmg, { knockback: 180, stun: this.up('poleVault', 1) ? 1 : undefined });
+    if (n > 0) this.gainValor(p.stats.valorPerHit);
+    this.cameras.main.shake(90, 0.003);
+  }
+
   private raiseWall(angle: number, duration: number, dmg: number) {
     const p = this.player;
     const dur = duration * (this.up('wall', 1) ? 2 : 1);
@@ -944,7 +1016,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Hits every living enemy inside a cone. Returns how many were hit. */
   hitArc(x: number, y: number, angle: number, range: number, arcDeg: number, damage: number,
-    opts: { stun?: number; knockback?: number; onHit?: (e: Enemy) => void } = {}) {
+    opts: { stun?: number; knockback?: number; onHit?: (e: Enemy) => void; mult?: (e: Enemy) => number } = {}) {
     let n = 0;
     const half = Phaser.Math.DegToRad(arcDeg / 2);
     for (const e of this.enemies) {
@@ -957,7 +1029,7 @@ export class GameScene extends Phaser.Scene {
       if (diff > half + slack && d > e.def.radius + 10) continue;
       n++;
       const kb = opts.knockback ? { x: Math.cos(a) * opts.knockback, y: Math.sin(a) * opts.knockback } : undefined;
-      this.damageEnemy(e, damage, a, { knock: kb, stun: opts.stun });
+      this.damageEnemy(e, damage * (opts.mult?.(e) ?? 1), a, { knock: kb, stun: opts.stun });
       opts.onHit?.(e);
     }
     return n;
@@ -1074,6 +1146,7 @@ export class GameScene extends Phaser.Scene {
     }
     let taken = amount * (100 / (100 + p.stats.armor));
     if (p.aspis > 0 && this.up('aspis', 1)) taken *= 0.7;
+    if (p.rimGuard > 0) taken *= 0.8;
     if (!p.moving) taken *= 1 - 0.08 * this.sr('standFirm');
     taken *= 1 - 0.06 * this.sr('seersCalm');
     taken *= 1 - 0.05 * this.sr('quietEnd');
@@ -1187,7 +1260,9 @@ export class GameScene extends Phaser.Scene {
       const ring = this.add.circle(p.x, p.y, 10).setStrokeStyle(3, GOLD, 1).setDepth(DEPTH.fx);
       this.tweens.add({ targets: ring, radius: 120, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
       this.freeRestocks++;
-      this.hud.toast(`Level ${p.level}: 2 skill points to spend (press K), and a free restock at the merchant.`);
+      const tier = TIER_LEVELS.indexOf(p.level as (typeof TIER_LEVELS)[number]);
+      const opened = tier > 1 ? ` Tier ${['I', 'II', 'III', 'IV'][tier - 1]} of the skill tree is open.` : '';
+      this.hud.toast(`Level ${p.level}: 2 skill points to spend (press K), and a free restock at the merchant.${opened}`);
       log('LEVEL', `${p.level}`);
     }
     if (p.level >= MAX_LEVEL) p.xp = 0;
@@ -1723,6 +1798,18 @@ export class GameScene extends Phaser.Scene {
 
   learnNode(id: NodeId) {
     const p = this.player;
+    // Clicking another basic attack picks it instead of ranking it.
+    const skill = SKILL_BY_ID[id as SkillId];
+    if (skill?.basic && skill.cls === this.cls && id !== p.basic) {
+      const refunded = p.rank(p.basic) - 1 + (p.upgrade(p.basic) !== undefined ? 1 : 0);
+      const old = SKILL_BY_ID[p.basic].name;
+      p.selectBasic(skill.id);
+      p.cooldowns[skill.id] = 0;
+      log('TREE', `basic attack ${skill.id}`);
+      this.hud.toast(`${skill.name} is now your basic attack.${refunded ? ` ${refunded} point${refunded > 1 ? 's' : ''} from ${old} returned.` : ''}`);
+      this.afterTreeChange();
+      return;
+    }
     const why = p.blockReason(id);
     if (why) { this.hud.toast(why); return; }
     p.learn(id);
@@ -1788,7 +1875,7 @@ export class GameScene extends Phaser.Scene {
     writeSave(this.cls, {
       level: p.level, xp: p.xp, obols: p.obols, draughts: p.draughts,
       equipped: p.equipped, bag: p.bag, shop: { stock: this.shopStock, level: this.shopLevel, buyback: this.buyback, freeRestocks: this.freeRestocks },
-      tree: { ranks: p.ranks, upgrades: p.upgrades, loadout: p.loadout },
+      tree: { ranks: p.ranks, upgrades: p.upgrades, loadout: p.loadout, basic: p.basic },
       settings: { autoSalvage: this.autoSalvage },
       bosses: { charon: this.bossFight.kills },
     });
@@ -1812,12 +1899,7 @@ export class GameScene extends Phaser.Scene {
       this.bossFight.kills = data.bosses?.charon ?? 0;
       if (data.settings?.autoSalvage) this.autoSalvage = { ...this.autoSalvage, ...data.settings.autoSalvage };
       // Saves from before the skill tree start with every point unspent.
-      if (data.tree) {
-        const prim = p.info.primary;
-        p.ranks = { ...data.tree.ranks, [prim]: Math.max(1, data.tree.ranks[prim] ?? 1) };
-        p.upgrades = { ...data.tree.upgrades };
-        p.loadout = { ...p.loadout, ...data.tree.loadout };
-      }
+      if (data.tree) p.restoreTree(data.tree);
       const all = [...Object.values(p.equipped), ...p.bag, ...this.shopStock, ...this.buyback].filter((i): i is Item => !!i);
       reserveUids(all);
       all.forEach(refreshUnique);

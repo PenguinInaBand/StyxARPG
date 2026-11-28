@@ -1,5 +1,7 @@
 // Every class's active skills. Each one sits in a branch and tier of its class's skill tree,
 // takes 1 to 5 ranks, and offers a choice of two upgrades once it reaches rank 2.
+// Each class also has three basic attacks (tier 0), one per branch. They cost nothing, go on left click,
+// and only one can be picked at a time.
 
 import type { ClassId } from './classes';
 
@@ -8,21 +10,25 @@ export type SkillId =
   | 'thrust' | 'sweep' | 'javelin' | 'skewer'
   | 'bash' | 'aspis' | 'charge' | 'wall'
   | 'warcry' | 'whirl' | 'leap' | 'bloodlust'
+  | 'shieldRim' | 'cleave' | 'poleVault'
   // Oracle
   | 'sunbolt' | 'lance' | 'corona' | 'chariot'
   | 'spark' | 'chain' | 'thunderhead' | 'aegisStorm'
   | 'foretell' | 'thread' | 'slowtime' | 'moirai'
+  | 'staticArc' | 'fateNeedle' | 'sunstep'
   // Psychopomp
   | 'raiseShade' | 'shadeHoplite' | 'boundFury' | 'procession'
   | 'styxTouch' | 'mire' | 'blackCurrent' | 'oath'
   | 'wither' | 'greyBloom' | 'harvest' | 'fieldAsphodel'
+  | 'soulLash' | 'siphon' | 'riverGlide'
   // Huntress
   | 'looseArrow' | 'volley' | 'heartseeker' | 'silverMoon'
   | 'markQuarry' | 'snare' | 'thornbriar' | 'hounds'
-  | 'vault' | 'shadowCloak' | 'arrowWheel' | 'nightHunt';
+  | 'vault' | 'shadowCloak' | 'arrowWheel' | 'nightHunt'
+  | 'barbedShot' | 'moonKnives' | 'aimedShot';
 
 export type BranchId = 'Phalanx' | 'Dory' | 'Fury of Ares' | 'Sunfire' | 'Storm' | 'Fate' | 'Shades' | 'Styx' | 'Asphodel' | 'Bow' | 'Snares' | 'Night';
-/** Skill bar slots. Left click is always Thrust; the rest are chosen in the skill tree. */
+/** Skill bar slots. Left click is always the chosen basic attack; the rest are chosen in the skill tree. */
 export type BarSlot = 'RMB' | '1' | '2' | '3' | '4';
 export const BAR_SLOTS: BarSlot[] = ['RMB', '1', '2', '3', '4'];
 
@@ -33,7 +39,12 @@ export interface SkillDef {
   cls: ClassId;
   name: string;
   branch: BranchId;
-  tier: 1 | 2 | 3 | 4;
+  /** 0 for basic attacks, which sit in their own row above tier I. */
+  tier: 0 | 1 | 2 | 3 | 4;
+  /** Basic attacks cost nothing and go on left click. A hero has exactly one picked at a time. */
+  basic?: true;
+  /** Skills that move the hero across the field. */
+  mobility?: true;
   maxRank: number;
   /** Seconds. Thrust, Sweeping Strike and Javelin Volley scale with attack speed instead of cooldown reduction. */
   cooldown: number;
@@ -56,7 +67,7 @@ export const rankScale = (rank: number) => 1 + 0.15 * Math.max(0, rank - 1);
 const HOPLITE: Omit<SkillDef, 'cls'>[] = [
   // ------------------------------------------------------------ Dory
   {
-    id: 'thrust', name: 'Thrust', branch: 'Dory', tier: 1, maxRank: 5, cooldown: 0.55, cost: 0, mult: 1, range: 92, arc: 40,
+    id: 'thrust', name: 'Thrust', branch: 'Dory', tier: 0, basic: true, maxRank: 5, cooldown: 0.55, cost: 0, mult: 1, range: 92, arc: 40,
     text: (r) => `Stab forward for ${pct(rankScale(r))} weapon damage. Each hit builds Valor.`,
     upgrades: [
       { name: 'Piercing Point', text: 'Thrust reaches 30% farther.' },
@@ -80,7 +91,7 @@ const HOPLITE: Omit<SkillDef, 'cls'>[] = [
     ],
   },
   {
-    id: 'skewer', name: 'Skewer', branch: 'Dory', tier: 4, maxRank: 5, cooldown: 3, cost: 20, mult: 2.2, range: 170, arc: 0,
+    id: 'skewer', name: 'Skewer', branch: 'Dory', tier: 4, mobility: true, maxRank: 5, cooldown: 3, cost: 20, mult: 2.2, range: 170, arc: 0,
     text: (r) => `Lunge forward, running through everything in your path for ${pct(2.2 * rankScale(r))} weapon damage with +30% critical chance.`,
     upgrades: [
       { name: 'Impale', text: 'Enemies you run through are stunned for 1 second.' },
@@ -105,7 +116,7 @@ const HOPLITE: Omit<SkillDef, 'cls'>[] = [
     ],
   },
   {
-    id: 'charge', name: 'Phalanx Charge', branch: 'Phalanx', tier: 3, maxRank: 5, cooldown: 7, cost: 0, mult: 1.1, range: 270, arc: 0,
+    id: 'charge', name: 'Phalanx Charge', branch: 'Phalanx', tier: 3, mobility: true, maxRank: 5, cooldown: 7, cost: 0, mult: 1.1, range: 270, arc: 0,
     text: (r) => `Charge toward the cursor, dealing ${pct(1.1 * rankScale(r))} weapon damage and throwing aside everything in your path.`,
     upgrades: [
       { name: 'Trampling', text: 'Enemies you run over are stunned for 1 second.' },
@@ -138,7 +149,7 @@ const HOPLITE: Omit<SkillDef, 'cls'>[] = [
     ],
   },
   {
-    id: 'leap', name: 'Leap of Ares', branch: 'Fury of Ares', tier: 3, maxRank: 5, cooldown: 10, cost: 0, mult: 2, range: 320, arc: 0,
+    id: 'leap', name: 'Leap of Ares', branch: 'Fury of Ares', tier: 3, mobility: true, maxRank: 5, cooldown: 10, cost: 0, mult: 2, range: 320, arc: 0,
     text: (r) => `Leap toward the cursor and crash down for ${pct(2 * rankScale(r))} weapon damage around you. You can't be hit in the air.`,
     upgrades: [
       { name: 'Earthshaker', text: 'The landing stuns enemies for 1.5 seconds.' },
@@ -153,12 +164,37 @@ const HOPLITE: Omit<SkillDef, 'cls'>[] = [
       { name: 'Gorge', text: 'Bloodlust heals twice as much.' },
     ],
   },
+  // ------------------------------------------------------------ added with the level-gated tree
+  {
+    id: 'shieldRim', name: 'Rim Strike', branch: 'Phalanx', tier: 0, basic: true, maxRank: 5, cooldown: 0.6, cost: 0, mult: 0.85, range: 86, arc: 120,
+    text: (r) => `Strike with the rim of your shield in a wide arc for ${pct(0.85 * rankScale(r))} weapon damage, pushing enemies back. Each hit builds Valor.`,
+    upgrades: [
+      { name: 'Dazing Rim', text: 'Each enemy hit has a 20% chance to be stunned for 1 second.' },
+      { name: 'Guarded Strike', text: 'For 1.5 seconds after a Rim Strike lands, you take 20% less damage.' },
+    ],
+  },
+  {
+    id: 'cleave', name: 'Cleave', branch: 'Fury of Ares', tier: 0, basic: true, maxRank: 5, cooldown: 0.85, cost: 0, mult: 1.2, range: 108, arc: 150,
+    text: (r) => `Hack in a broad arc for ${pct(1.2 * rankScale(r))} weapon damage. Slower than Thrust, but it hits everything in front of you. Each hit builds Valor.`,
+    upgrades: [
+      { name: 'Rending Cleave', text: 'Enemies hit bleed for 50% weapon damage over 3 seconds.' },
+      { name: 'Butcher', text: 'Cleave deals 30% more damage to enemies below half health.' },
+    ],
+  },
+  {
+    id: 'poleVault', name: 'Pole Vault', branch: 'Dory', tier: 1, mobility: true, maxRank: 5, cooldown: 6, cost: 0, mult: 1.3, range: 260, arc: 100,
+    text: (r) => `Plant your spear and vault up to 260 toward the cursor, landing with a stab for ${pct(1.3 * rankScale(r))} weapon damage to everything in front of you. You can't be hit in the air.`,
+    upgrades: [
+      { name: 'Light Step', text: 'Pole Vault recharges 2 seconds faster.' },
+      { name: 'Pinning Landing', text: 'The landing stab stuns enemies for 1 second.' },
+    ],
+  },
 ];
 
 const ORACLE: Omit<SkillDef, 'cls'>[] = [
   // ------------------------------------------------------------ Sunfire
   {
-    id: 'sunbolt', name: 'Sunbolt', branch: 'Sunfire', tier: 1, maxRank: 5, cooldown: 0.5, cost: 0, mult: 1, range: 560, arc: 0,
+    id: 'sunbolt', name: 'Sunbolt', branch: 'Sunfire', tier: 0, basic: true, maxRank: 5, cooldown: 0.5, cost: 0, mult: 1, range: 560, arc: 0,
     text: (r) => `Fire a bolt of sunlight for ${pct(rankScale(r))} weapon damage. Each hit gives back Insight.`,
     upgrades: [
       { name: 'Searing Bolt', text: 'Sunbolt sets enemies burning for 40% weapon damage over 3 seconds.' },
@@ -255,6 +291,31 @@ const ORACLE: Omit<SkillDef, 'cls'>[] = [
       { name: 'Three Sisters', text: 'Two more enemies nearby are cut for half damage.' },
     ],
   },
+  // ------------------------------------------------------------ added with the level-gated tree
+  {
+    id: 'staticArc', name: 'Static Arc', branch: 'Storm', tier: 0, basic: true, maxRank: 5, cooldown: 0.55, cost: 0, mult: 0.7, range: 420, arc: 0,
+    text: (r) => `A crackling arc leaps to the enemy nearest the cursor for ${pct(0.7 * rankScale(r))} weapon damage, then jumps to one more enemy nearby. Each hit gives back Insight.`,
+    upgrades: [
+      { name: 'Branching Arc', text: 'The arc jumps 2 more times.' },
+      { name: 'Shock', text: 'Each hit has a 15% chance to stun for half a second.' },
+    ],
+  },
+  {
+    id: 'fateNeedle', name: "Fate's Needle", branch: 'Fate', tier: 0, basic: true, maxRank: 5, cooldown: 0.5, cost: 0, mult: 0.85, range: 540, arc: 0,
+    text: (r) => `Fire a silver needle for ${pct(0.85 * rankScale(r))} weapon damage that marks the enemy for 2 seconds, as Foretell does. Each hit gives back Insight.`,
+    upgrades: [
+      { name: 'Threaded Needle', text: 'Needles fly through every enemy in their path.' },
+      { name: 'Long Omen', text: 'The mark lasts 6 seconds.' },
+    ],
+  },
+  {
+    id: 'sunstep', name: 'Sunstep', branch: 'Sunfire', tier: 1, mobility: true, maxRank: 5, cooldown: 7, cost: 15, mult: 1, range: 280, arc: 0,
+    text: (r) => `Vanish in a flash and reappear up to 280 toward the cursor, scorching everything near where you land for ${pct(rankScale(r))} weapon damage and setting it burning.`,
+    upgrades: [
+      { name: 'Blinding Flash', text: 'Enemies near where you land are stunned for 1 second.' },
+      { name: "Dawn's Haste", text: 'Sunstep recharges 3 seconds faster.' },
+    ],
+  },
 ];
 
 const PSYCHOPOMP: Omit<SkillDef, 'cls'>[] = [
@@ -293,7 +354,7 @@ const PSYCHOPOMP: Omit<SkillDef, 'cls'>[] = [
   },
   // ------------------------------------------------------------ Styx
   {
-    id: 'styxTouch', name: 'Styx Touch', branch: 'Styx', tier: 1, maxRank: 5, cooldown: 0.55, cost: 0, mult: 0.8, range: 480, arc: 0,
+    id: 'styxTouch', name: 'Styx Touch', branch: 'Styx', tier: 0, basic: true, maxRank: 5, cooldown: 0.55, cost: 0, mult: 0.8, range: 480, arc: 0,
     text: (r) => `Fling black river water for ${pct(0.8 * rankScale(r))} weapon damage. It curses the enemy, drowning it for 40% weapon damage over 4 seconds (up to 5 curses). Each hit gives Souls.`,
     upgrades: [
       { name: 'Deep Water', text: 'Each curse drowns for 70% more.' },
@@ -357,12 +418,37 @@ const PSYCHOPOMP: Omit<SkillDef, 'cls'>[] = [
       { name: 'Deep Rest', text: 'Enemies inside deal 25% less damage.' },
     ],
   },
+  // ------------------------------------------------------------ added with the level-gated tree
+  {
+    id: 'soulLash', name: 'Soul Lash', branch: 'Shades', tier: 0, basic: true, maxRank: 5, cooldown: 0.6, cost: 0, mult: 1, range: 115, arc: 110,
+    text: (r) => `Lash with the kerykeion in an arc in front of you for ${pct(rankScale(r))} weapon damage. Each hit gives Souls.`,
+    upgrades: [
+      { name: 'Chilling Lash', text: 'Enemies hit move 30% slower for 2 seconds.' },
+      { name: "Shepherd's Call", text: 'Each enemy the lash kills rises as a shade that fights for you for 10 seconds.' },
+    ],
+  },
+  {
+    id: 'siphon', name: 'Siphon', branch: 'Asphodel', tier: 0, basic: true, maxRank: 5, cooldown: 0.6, cost: 0, mult: 0.75, range: 460, arc: 0,
+    text: (r) => `Fling a pale bolt for ${pct(0.75 * rankScale(r))} weapon damage that heals you for 15% of its damage. Each hit gives Souls.`,
+    upgrades: [
+      { name: 'Deep Siphon', text: 'The bolt heals you for 30% of its damage instead.' },
+      { name: 'Withering Bolt', text: 'Enemies that aren\'t already withering start to, losing 40% weapon damage over 3 seconds and healing you for 40% of it.' },
+    ],
+  },
+  {
+    id: 'riverGlide', name: 'River Glide', branch: 'Styx', tier: 1, mobility: true, maxRank: 5, cooldown: 6, cost: 10, mult: 0.8, range: 300, arc: 0,
+    text: (r) => `Dissolve into black water and glide up to 300 toward the cursor. You can't be hit while gliding, and every enemy you pass through takes ${pct(0.8 * rankScale(r))} weapon damage and a curse.`,
+    upgrades: [
+      { name: 'Black Wake', text: 'A Drowning Mire spreads where you stop, for 3 seconds.' },
+      { name: "Ferryman's Grace", text: 'Heals you for 3% of your health for each enemy you pass through.' },
+    ],
+  },
 ];
 
 const HUNTRESS: Omit<SkillDef, 'cls'>[] = [
   // ------------------------------------------------------------ Bow
   {
-    id: 'looseArrow', name: 'Loose Arrow', branch: 'Bow', tier: 1, maxRank: 5, cooldown: 0.5, cost: 0, mult: 0.9, range: 560, arc: 0,
+    id: 'looseArrow', name: 'Loose Arrow', branch: 'Bow', tier: 0, basic: true, maxRank: 5, cooldown: 0.5, cost: 0, mult: 0.9, range: 560, arc: 0,
     text: (r) => `Loose an arrow for ${pct(0.9 * rankScale(r))} weapon damage. Each hit gives Focus.`,
     upgrades: [
       { name: 'Twin Shot', text: 'Loose two arrows side by side, each for 70% of the damage.' },
@@ -428,7 +514,7 @@ const HUNTRESS: Omit<SkillDef, 'cls'>[] = [
   },
   // ------------------------------------------------------------ Night
   {
-    id: 'vault', name: 'Vault', branch: 'Night', tier: 1, maxRank: 5, cooldown: 5, cost: 0, mult: 1.2, range: 230, arc: 0,
+    id: 'vault', name: 'Vault', branch: 'Night', tier: 1, mobility: true, maxRank: 5, cooldown: 5, cost: 0, mult: 1.2, range: 230, arc: 0,
     text: (r) => `Spring back away from the cursor and loose an arrow at it in mid-air for ${pct(1.2 * rankScale(r))} weapon damage. You can't be hit while vaulting.`,
     upgrades: [
       { name: 'Parting Shot', text: 'Loose three arrows in a fan instead of one.' },
@@ -452,11 +538,36 @@ const HUNTRESS: Omit<SkillDef, 'cls'>[] = [
     ],
   },
   {
-    id: 'nightHunt', name: 'Night Hunt', branch: 'Night', tier: 4, maxRank: 5, cooldown: 22, cost: 40, mult: 1.8, range: 360, arc: 0,
+    id: 'nightHunt', name: 'Night Hunt', branch: 'Night', tier: 4, mobility: true, maxRank: 5, cooldown: 22, cost: 40, mult: 1.8, range: 360, arc: 0,
     text: (r) => `Vanish and strike up to 5 enemies near the cursor in turn, appearing beside each for ${pct(1.8 * rankScale(r))} weapon damage. You can't be hit until it ends.`,
     upgrades: [
       { name: 'Eclipse', text: 'Every strike is critical.' },
       { name: 'Endless Night', text: 'Strike up to 8 enemies, then stay wrapped in Cloak of Night for 2 seconds.' },
+    ],
+  },
+  // ------------------------------------------------------------ added with the level-gated tree
+  {
+    id: 'barbedShot', name: 'Barbed Shot', branch: 'Snares', tier: 0, basic: true, maxRank: 5, cooldown: 0.55, cost: 0, mult: 0.7, range: 520, arc: 0,
+    text: (r) => `Loose a barbed arrow for ${pct(0.7 * rankScale(r))} weapon damage that bleeds the enemy for 50% weapon damage over 3 seconds. Each hit gives Focus.`,
+    upgrades: [
+      { name: 'Serrated Barbs', text: 'The bleed deals twice as much.' },
+      { name: 'Snaring Barb', text: 'Each hit has a 15% chance to hold the enemy fast for 1 second.' },
+    ],
+  },
+  {
+    id: 'moonKnives', name: 'Moon Knives', branch: 'Night', tier: 0, basic: true, maxRank: 5, cooldown: 0.6, cost: 0, mult: 0.45, range: 320, arc: 0,
+    text: (r) => `Fling three knives in a tight fan, each for ${pct(0.45 * rankScale(r))} weapon damage. Short reach, but up close all three land. Each hit gives a little Focus.`,
+    upgrades: [
+      { name: 'Fan of Knives', text: 'Fling five knives in a wider fan.' },
+      { name: 'Quick Hands', text: 'Throw 25% faster.' },
+    ],
+  },
+  {
+    id: 'aimedShot', name: 'Aimed Shot', branch: 'Bow', tier: 1, maxRank: 5, cooldown: 4, cost: 15, mult: 2.2, range: 760, arc: 0,
+    text: (r) => `Take aim and loose a heavy arrow for ${pct(2.2 * rankScale(r))} weapon damage, with +25% critical chance.`,
+    upgrades: [
+      { name: 'Pinning Shot', text: 'The arrow holds its target fast for 1 second.' },
+      { name: 'Deep Wound', text: 'The target bleeds for 100% weapon damage over 3 seconds.' },
     ],
   },
 ];
@@ -471,7 +582,8 @@ export const SKILLS: SkillDef[] = [
 export const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s])) as Record<SkillId, SkillDef>;
 
 /** Skills whose timer is an attack time that scales with attack speed. */
-export const SPEED_SCALED: SkillId[] = ['thrust', 'sweep', 'javelin', 'sunbolt', 'spark', 'lance', 'chain', 'styxTouch', 'raiseShade', 'looseArrow'];
+export const SPEED_SCALED: SkillId[] = ['thrust', 'sweep', 'javelin', 'sunbolt', 'spark', 'lance', 'chain', 'styxTouch', 'raiseShade', 'looseArrow',
+  'shieldRim', 'cleave', 'staticArc', 'fateNeedle', 'soulLash', 'siphon', 'barbedShot', 'moonKnives'];
 
 /** Skills that count as lightning, for Storm passives and Eye of the Storm. */
-export const LIGHTNING: SkillId[] = ['spark', 'chain', 'thunderhead', 'aegisStorm'];
+export const LIGHTNING: SkillId[] = ['spark', 'chain', 'thunderhead', 'aegisStorm', 'staticArc'];

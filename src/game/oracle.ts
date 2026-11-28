@@ -72,6 +72,64 @@ export function castOracle(s: GameScene, id: SkillId, angle: number, dmg: number
       if (p.empoweredThrust) s.payToll(angle); // Obol of the Ferryman works for the Oracle too.
       break;
     }
+    case 'staticArc': {
+      const first = nearestTo(s, w.x, w.y, def.range);
+      if (!first) {
+        lightning(s, p.x, p.y - 10, p.x + Math.cos(angle) * 140, p.y + Math.sin(angle) * 140);
+        break;
+      }
+      const jumps = 1 + (s.up('staticArc', 0) ? 2 : 0);
+      const hit = new Set<Enemy>();
+      let from = { x: p.x, y: p.y - 10 };
+      let target: Enemy | null = first;
+      for (let i = 0; i <= jumps && target; i++) {
+        hit.add(target);
+        lightning(s, from.x, from.y, target.x, target.y);
+        const shock = s.up('staticArc', 1) && Math.random() < 0.15 ? 0.5 : undefined;
+        s.damageEnemy(target, dmg, Math.atan2(target.y - from.y, target.x - from.x), { lightning: true, stun: shock });
+        s.gainValor(st.valorPerHit);
+        from = { x: target.x, y: target.y };
+        const last: Enemy = target;
+        target = null;
+        let bestD = 200;
+        for (const e of alive(s)) {
+          if (hit.has(e)) continue;
+          const d = dist(e, last);
+          if (d < bestD) { bestD = d; target = e; }
+        }
+      }
+      s.tweens.add({ targets: p.parts.spear, y: -10, duration: 70, yoyo: true });
+      if (p.empoweredThrust) s.payToll(angle);
+      break;
+    }
+    case 'fateNeedle': {
+      const markT = s.up('fateNeedle', 1) ? 6 : 2;
+      const spr = s.fireProjectile('arrow', p.x, p.y, angle, 900, def.range / 900, 10, 'player', dmg, s.up('fateNeedle', 0), 0.75, {
+        valorOnHit: st.valorPerHit,
+        onHit: (e) => { e.mark = Math.max(e.mark, markT); },
+      });
+      spr.setTint(FATE);
+      s.tweens.add({ targets: p.parts.spear, y: -10, duration: 70, yoyo: true });
+      if (p.empoweredThrust) s.payToll(angle);
+      break;
+    }
+    case 'sunstep': {
+      const d = Math.max(60, Math.min(def.range, dist(p, w)));
+      const fromX = p.x, fromY = p.y;
+      ring(s, fromX, fromY, 46, SUN);
+      s.moveCircle(p.container, p.radius, Math.cos(angle) * d, Math.sin(angle) * d);
+      p.invuln = Math.max(p.invuln, 0.25);
+      s.clearOrders();
+      beam(s, fromX, fromY, p.x, p.y, 10, SUN);
+      const r = 110 * sight(s);
+      ring(s, p.x, p.y, r, SUN);
+      s.hitArc(p.x, p.y, 0, r, 360, dmg, {
+        stun: s.up('sunstep', 0) ? 1 : undefined,
+        onHit: (e) => ignite(s, e, st.weaponDamage * 0.6),
+      });
+      s.cameras.main.shake(80, 0.002);
+      break;
+    }
     case 'lance': {
       const long = s.up('lance', 1);
       const len = def.range * (long ? 1.5 : 1);
