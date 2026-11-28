@@ -15,6 +15,11 @@ import { castPsychopomp, drawPsychopomp, enemyTarget, fieldSoothes, hitAlly, psy
 import { castHuntress, drawHuntress, huntDamageMult, huntDodgeMult, huntEvades, huntOnDodge, huntOnKill, huntSlow, updateHuntress, type HZone, type Hound, type Trap } from './huntress';
 import { ELITE_CHANCE, ELITE_REWARD, absorb, cooldownMult, drawElites, eliteIndex, makeElite, onEliteDeath, onEliteHit, rollMods, updateElite, updateHazards, type EliteState, type Hazard } from './elites';
 import { log } from '../logger';
+import {
+  UniqueState, dodgeDistance, dodgeRecharge, drawUniques, obolMult, uniqueAttackSpeed, uniqueBlockBonus, uniqueDamageMult,
+  uniqueEnemyTimeScale, uniqueEvades, uniqueMoveMult, uniqueOnBlock, uniqueOnCast, uniqueOnDodge, uniqueOnHit, uniqueOnHurt,
+  uniqueOnKill, uniqueTakenMult, updateUniques,
+} from './uniques';
 import { bossTakeHit, callFerryman, confine, createLanding, drawBoss, endFightOnDeath, onCharonDeath, spawnBlocked, updateCharon, updateLanding, type BossFight, type BossState } from './boss';
 
 export const WORLD_W = 2600;
@@ -97,6 +102,8 @@ export interface DamageOpts {
   burn?: boolean;
   /** Extra damage multiplier from the skill itself, such as Zenith. */
   bonus?: number;
+  /** Comes from a unique item's power, so it doesn't set off other on-hit powers. */
+  proc?: boolean;
 }
 
 export interface Projectile {
@@ -141,6 +148,8 @@ interface Pool { x: number; y: number; r: number; life: number; img: Phaser.Game
 
 export class GameScene extends Phaser.Scene {
   player!: Player;
+  /** Counters and timers for unique item powers. */
+  uq = new UniqueState();
   enemies: Enemy[] = [];
   projectiles: Projectile[] = [];
   loot: Loot[] = [];
@@ -367,7 +376,7 @@ export class GameScene extends Phaser.Scene {
     let s = 1;
     if (this.inSlowZone(e.x, e.y)) s *= 0.4;
     if (e.tether && this.up('thread', 0)) s *= 0.6;
-    return s;
+    return s * uniqueEnemyTimeScale(this, e);
   }
 
   sr(id: NodeId) { return this.player.rank(id); }
@@ -387,7 +396,7 @@ export class GameScene extends Phaser.Scene {
   }
   private attackSpeedFor(id: SkillId) {
     const p = this.player;
-    return p.stats.attackSpeed + (p.bloodlust > 0 ? 0.3 : 0) + (id === 'thrust' && this.up('thrust', 1) ? 0.2 : 0);
+    return p.stats.attackSpeed + uniqueAttackSpeed(this) + (p.bloodlust > 0 ? 0.3 : 0) + (id === 'thrust' && this.up('thrust', 1) ? 0.2 : 0);
   }
   /** Resource a skill costs: doubled by Unbreakable Oath, halved under the Huntress's Silver Moon. */
   skillCost(id: SkillId) {
@@ -443,6 +452,7 @@ export class GameScene extends Phaser.Scene {
     updateLanding(this, dt);
     if (this.cls === 'psychopomp') updatePsychopomp(this, dt);
     if (this.cls === 'huntress') updateHuntress(this, dt);
+    if (!p.dead) updateUniques(this, dt);
     this.updateLoot();
     this.updateRespawns(dt);
     this.drawFx();
@@ -574,7 +584,7 @@ export class GameScene extends Phaser.Scene {
     if (vx || vy) {
       const len = Math.hypot(vx, vy);
       vx /= len; vy /= len;
-      let speed = st.moveSpeed;
+      let speed = st.moveSpeed * uniqueMoveMult(this);
       if (p.cooldowns.thrust > 0.3 || p.cooldowns.sweep > 0.45 || p.whirl > 0) speed *= 0.75;
       if (p.lightFeet > 0) speed *= 1.3;
       this.moveCircle(p.container, p.radius, vx * speed * dt, vy * speed * dt);
@@ -629,18 +639,27 @@ export class GameScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- skills
 
-  castSkill(id: SkillId, angle: number) {
+  /** The hero's basic attack: free, always on left click. Unique powers that skip it use this. */
+  isBasicAttack(id: SkillId) { return id === this.primary; }
+
+  /** `echo` is a free repeat from the Lyre of Apollo: no cost, no cooldown. */
+  castSkill(id: SkillId, angle: number, echo = false) {
     const p = this.player;
     if (p.dead || p.dash || p.whirl > 0) return;
     if (!p.knows(id) || SKILL_BY_ID[id].cls !== this.cls) return;
     const def = SKILL_BY_ID[id];
-    if (p.cooldowns[id] > 0) return;
-    const cost = this.skillCost(id);
+    if (p.cooldowns[id] > 0 && !echo) return;
+    const cost = echo ? 0 : this.skillCost(id);
     if (cost > p.valor) { this.hud.flashSkill(id); return; }
     const st = p.stats;
     p.valor -= cost;
-    if (id !== 'thrust') log('SKILL', def.name);
-    p.cooldowns[id] = this.cooldownTotal(id);
+    if (id !== 'thrust') log('SKILL', echo ? `${def.name} (echo)` : def.name);
+    if (!echo) p.cooldowns[id] = this.cooldownTotal(id);
+    if (uniqueOnCast(this, cost, this.isBasicAttack(id), echo)) {
+      this.time.delayedCall(320, () => {
+        if (!this.player.dead) { this.floatText(p.x, p.y - 60, 'The lyre echoes', '#fff0b0', 15); this.castSkill(id, angle, true); }
+      });
+    }
     p.setFacing(angle);
     p.lockFacing = id === 'thrust' ? 0.2 : 0.3;
     const rank = this.sr(id);
@@ -900,12 +919,13 @@ export class GameScene extends Phaser.Scene {
     if (this.keys.W.isDown) vy -= 1;
     if (this.keys.S.isDown) vy += 1;
     let angle = vx || vy ? Math.atan2(vy, vx) : this.aimAngle();
-    const speed = 175 / 0.22;
+    const speed = (175 * dodgeDistance(this)) / 0.22;
     p.dash = { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, t: 0.22, kind: 'dodge', hit: new Set(), trailTimer: 0 };
     log('SKILL', 'Dodge');
     p.invuln = 0.3;
-    p.cooldowns.dodge = 1.3 * (1 - p.stats.cdr) * (this.cls === 'huntress' ? huntDodgeMult(this) : 1);
+    p.cooldowns.dodge = 1.3 * (1 - p.stats.cdr) * (this.cls === 'huntress' ? huntDodgeMult(this) : 1) * dodgeRecharge(this);
     if (this.cls === 'huntress') huntOnDodge(this);
+    uniqueOnDodge(this);
     p.setFacing(angle);
     this.tweens.add({ targets: p.container, scale: 0.88, duration: 110, yoyo: true });
     this.moveTarget = null;
@@ -1015,6 +1035,11 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.cls === 'psychopomp') dmg *= psychoDamageMult(this, e);
     if (this.cls === 'huntress') dmg *= huntDamageMult(this, e);
+    {
+      const u = uniqueDamageMult(this, e, opts);
+      dmg *= u.mult;
+      if (u.crit) opts = { ...opts, forceCrit: true };
+    }
     if (p.warcry > 0) dmg *= 1.3 + 0.05 * (this.sr('warcry') - 1);
     if (this.sr('bloodied') && p.health < p.stats.maxHealth / 2) dmg *= 1.4;
     if (e.stun > 0 && this.up('bash', 0)) dmg *= 1.2;
@@ -1039,6 +1064,7 @@ export class GameScene extends Phaser.Scene {
     if (e.elite) dmg = Math.round(absorb(this, e, dmg));
     if (e.boss) { dmg = bossTakeHit(this, e, dmg); if (dmg <= 0) return; }
     e.hp -= dmg;
+    uniqueOnHit(this, e, dmg, crit, opts);
     // Thread of Fate: share the hit with every other bound enemy.
     if (e.tether && !opts.shared) {
       const share = dmg * e.tether.share;
@@ -1064,7 +1090,8 @@ export class GameScene extends Phaser.Scene {
     if (p.dead || p.invuln > 0) return;
     p.combatTimer = 0;
     if (this.cls === 'huntress' && huntEvades(this)) return;
-    const block = Math.min(0.85, p.stats.block + (p.aspis > 0 ? 0.4 : 0));
+    if (uniqueEvades(this)) return;
+    const block = Math.min(0.85, p.stats.block + (p.aspis > 0 ? 0.4 : 0) + uniqueBlockBonus(this));
     if (Math.random() < block) {
       this.floatText(p.x, p.y - 44, 'Blocked', '#d6a24e', 18);
       this.tweens.add({ targets: p.parts.shield, scale: 0.6, duration: 70, yoyo: true });
@@ -1079,6 +1106,7 @@ export class GameScene extends Phaser.Scene {
     taken *= 1 - 0.05 * this.sr('quietEnd');
     if (this.sr('windrunner')) taken *= 1.25;
     if (source && fieldSoothes(this, source)) taken *= 0.75;
+    taken *= uniqueTakenMult(this, source);
     if (p.drainWard > 0) {
       const soak = Math.min(p.drainWard, taken);
       p.drainWard -= soak;
@@ -1094,6 +1122,7 @@ export class GameScene extends Phaser.Scene {
     const dmg = Math.max(1, Math.round(taken));
     p.health -= dmg;
     if (source?.elite) onEliteHit(this, source, dmg);
+    uniqueOnHurt(this, source);
     this.floatText(p.x + (Math.random() - 0.5) * 16, p.y - 40, `${dmg}`, '#e0573a', 18);
     this.cameras.main.shake(70, 0.0025);
     for (const part of Object.values(p.parts)) part.setTint(0xff9a80);
@@ -1107,6 +1136,7 @@ export class GameScene extends Phaser.Scene {
     if (this.sr('counterstroke')) p.countered = true;
     if (this.sr('resolve')) this.gainValor(4 * this.sr('resolve'));
     if (p.aspis > 0) this.gainValor(10);
+    uniqueOnBlock(this, source);
     if (!source?.alive) return;
     const ang = Math.atan2(source.y - p.y, source.x - p.x);
     if (p.aspis > 0 && this.up('aspis', 0) && Phaser.Math.Distance.Between(p.x, p.y, source.x, source.y) < 160) {
@@ -1150,6 +1180,7 @@ export class GameScene extends Phaser.Scene {
     oracleOnKill(this, e);
     if (this.cls === 'psychopomp') psychoOnKill(this, e);
     if (this.cls === 'huntress') huntOnKill(this, e);
+    uniqueOnKill(this, e);
     if (this.sr('feast')) this.heal(this.player.stats.maxHealth * 0.02 * this.sr('feast'));
     if (this.player.bloodlust > 0 && this.up('bloodlust', 0)) this.player.bloodlust += 1;
 
@@ -1504,6 +1535,7 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------- loot
 
   dropLoot(kind: Loot['kind'], x: number, y: number, amount: number, item?: Item) {
+    if (kind === 'obol') amount = Math.ceil(amount * obolMult(this));
     const extra: Phaser.GameObjects.GameObject[] = [];
     let sprite: Phaser.GameObjects.Image;
     if (kind === 'item' && item) {
@@ -1868,6 +1900,7 @@ export class GameScene extends Phaser.Scene {
     drawBoss(this, g);
     if (this.cls === 'psychopomp') drawPsychopomp(this, g);
     if (this.cls === 'huntress') drawHuntress(this, g);
+    drawUniques(this, g);
     // Bronze Wall: a row of round shields, drawn in code until there is art for it.
     for (const w of this.walls) {
       const a = Math.min(1, w.life * 2);

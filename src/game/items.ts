@@ -63,7 +63,11 @@ export function refreshUnique(item: Item) {
 export function generateItem(level: number, rarityBonus = 0, cls: ClassId = 'hoplite', force?: Rarity): Item {
   const rarity = force ?? rollRarity(rarityBonus);
   if (rarity === 'unique') {
-    const u = pick(UNIQUES.filter((x) => !x.cls || x.cls === cls));
+    // A class's own uniques are twice as likely as the ones anyone can wear.
+    const pool = UNIQUES.filter((x) => !x.cls || x.cls === cls);
+    const weights = pool.map((x) => (x.cls ? 2 : 1));
+    let roll = rand() * weights.reduce((a, b) => a + b, 0);
+    const u = pool.find((_, i) => (roll -= weights[i]) <= 0) ?? pool[pool.length - 1];
     const base = BASES.find((b) => b.type === u.type)!;
     return {
       uid: nextUid++, name: u.name, type: u.type, rarity, level, slots: base.slots,
