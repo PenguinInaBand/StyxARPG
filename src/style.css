@@ -326,3 +326,10 @@ kbd { font-family: var(--body); font-size: 11px; font-weight: 600; padding: 1px 
 .bbar .tick { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--gilt); }
 #bossbar:not([hidden]) ~ #toast { top: 118px; }
 #bossbar { transition: opacity .18s; }
+
+/* Pause menu: Resume, plus switching hero without going back to the title screen. */
+.pausecard { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
+.pauserow { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.pauserow .primary { align-self: auto; }
+.pausecard .classpick { margin: 0; }
+.pausecard .hint { font-size: 12px; }

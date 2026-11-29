@@ -183,7 +183,7 @@ export class Hud {
     $('valorFill').style.width = `${p.valor}%`;
     $('lvl').textContent = `${p.level}`;
     $('xpFill').style.width = p.level >= MAX_LEVEL ? '100%' : `${(p.xp / xpToNext(p.level)) * 100}%`;
-    $('obols').textContent = `${p.obols}`;
+    this.syncObols();
     $('draughts').textContent = `${p.draughts}`;
     const toll = $('toll');
     toll.hidden = !p.hasUnique('ferrymanObol');
@@ -269,6 +269,16 @@ export class Hud {
     ui.el.classList.remove('denied');
     void ui.el.offsetWidth;
     ui.el.classList.add('denied');
+  }
+
+  /**
+   * Every obols counter on screen (the HUD purse and the merchant's) shows the player's purse through this one call.
+   * The per-frame HUD update stops while the game is paused, and the inventory pauses it, so anything that spends or
+   * earns obols with a panel open must refresh the panel, which calls this.
+   */
+  syncObols() {
+    const v = `${this.scene.player.obols}`;
+    document.querySelectorAll<HTMLElement>('[data-obols]').forEach((el) => { if (el.textContent !== v) el.textContent = v; });
   }
 
   toast(msg: string, color?: string) {
@@ -381,7 +391,7 @@ export class Hud {
     });
     $('buybackEmpty').hidden = this.scene.buyback.length > 0;
     $('buybackCount').textContent = this.scene.buyback.length ? `(${this.scene.buyback.length})` : '';
-    $('shopObols').textContent = `${p.obols}`;
+    this.syncObols();
     const restock = $('restock') as HTMLButtonElement;
     const freeN = this.scene.freeRestocks;
     if (freeN > 0) {
@@ -557,6 +567,7 @@ export class Hud {
   }
 
   refreshTree() {
+    if (this.scene?.player) this.syncObols();
     if (!this.scene) return;
     this.buildSkillBar();
     if ($('tree').hidden) return;

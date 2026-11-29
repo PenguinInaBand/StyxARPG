@@ -3,7 +3,7 @@ import './style.css';
 import { GameScene } from './game/GameScene';
 import { Hud } from './ui/hud';
 import { loadSave } from './game/save';
-import { CLASSES, CLASS_IDS, currentClass, setCurrentClass } from './data/classes';
+import { CLASSES, CLASS_IDS, currentClass, setCurrentClass, type ClassId } from './data/classes';
 import { currentLog, downloadLog, initLogger, log, previousCrash } from './logger';
 
 initLogger();
@@ -74,25 +74,51 @@ if (save) {
   startBtn.textContent = `Begin as the ${CLASSES[cls].name}`;
 }
 
-// Class picker: each class has its own save. Picking another class reloads the game as that class.
-const pick = document.getElementById('classPick')!;
-for (const id of CLASS_IDS) {
-  const info = CLASSES[id];
-  const s = loadSave(id);
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = `classcard${id === cls ? ' on' : ''}`;
-  b.setAttribute('role', 'radio');
-  b.setAttribute('aria-checked', String(id === cls));
-  b.innerHTML = `<b>${info.name}</b><span class="lv">${s ? `Level ${s.level}` : 'New'}</span><span class="bl">${info.blurb}</span>`;
-  b.addEventListener('click', () => {
-    if (id === cls) return;
-    (game.scene.getScene('game') as GameScene).saveProgress();
-    setCurrentClass(id);
-    location.reload();
-  });
-  pick.appendChild(b);
+// Class picker: each class has its own save. Picking another class saves this one and reloads the game as that one.
+// The same cards appear on the title screen and in the pause menu; switching from the pause menu goes straight
+// back into the fight as the new hero, without stopping at the title screen.
+const AUTOSTART_KEY = 'styx-autostart';
+function switchClass(id: ClassId, autostart: boolean) {
+  if (id === cls) return;
+  (game.scene.getScene('game') as GameScene).saveProgress();
+  setCurrentClass(id);
+  if (autostart) { try { sessionStorage.setItem(AUTOSTART_KEY, '1'); } catch { /* storage blocked */ } }
+  log('PLAY', `switching to the ${CLASSES[id].name}`);
+  location.reload();
 }
+function buildClassCards(container: HTMLElement, autostart: boolean) {
+  container.innerHTML = '';
+  for (const id of CLASS_IDS) {
+    const info = CLASSES[id];
+    const s = id === cls ? null : loadSave(id);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `classcard${id === cls ? ' on' : ''}`;
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(id === cls));
+    const lv = id === cls ? (autostart ? 'Playing' : save ? `Level ${save.level}` : 'New') : s ? `Level ${s.level}` : 'New';
+    b.innerHTML = `<b>${info.name}</b><span class="lv">${lv}</span><span class="bl">${info.blurb}</span>`;
+    b.addEventListener('click', () => switchClass(id, autostart));
+    container.appendChild(b);
+  }
+}
+const pick = document.getElementById('classPick')!;
+buildClassCards(pick, false);
+
+const pausePick = document.getElementById('pauseClassPick')!;
+const pauseHint = document.getElementById('pauseClassHint')!;
+const changeBtn = document.getElementById('changeClass')!;
+changeBtn.addEventListener('click', () => {
+  const open = pausePick.hidden;
+  // Rebuilt each time, so the other heroes' levels are current.
+  if (open) buildClassCards(pausePick, true);
+  pausePick.hidden = pauseHint.hidden = !open;
+  changeBtn.setAttribute('aria-expanded', String(open));
+});
+// Closing the pause menu folds the class list away again.
+new MutationObserver(() => {
+  if (document.getElementById('paused')!.hidden) { pausePick.hidden = pauseHint.hidden = true; changeBtn.setAttribute('aria-expanded', 'false'); }
+}).observe(document.getElementById('paused')!, { attributes: true, attributeFilter: ['hidden'] });
 let confirmNew = false;
 newBtn.addEventListener('click', () => {
   if (!confirmNew) {
@@ -102,7 +128,7 @@ newBtn.addEventListener('click', () => {
   }
   (game.scene.getScene('game') as GameScene).newGame();
 });
-startBtn.addEventListener('click', () => {
+function enterGame() {
   intro.hidden = true;
   const scene = game.scene.getScene('game') as GameScene;
   scene.started = true;
@@ -110,7 +136,19 @@ startBtn.addEventListener('click', () => {
   pick.hidden = true;
   startBtn.textContent = 'Back to the fight';
   newBtn.hidden = true;
-});
+}
+startBtn.addEventListener('click', enterGame);
+
+// After switching hero from the pause menu, skip the title screen once the scene is ready.
+let autostart = false;
+try { autostart = sessionStorage.getItem(AUTOSTART_KEY) === '1'; sessionStorage.removeItem(AUTOSTART_KEY); } catch { /* storage blocked */ }
+if (autostart) {
+  const wait = () => {
+    const scene = game.scene.getScene('game') as GameScene | null;
+    if (scene?.player) enterGame(); else requestAnimationFrame(wait);
+  };
+  wait();
+}
 
 // Handy for debugging in the browser console during development.
 if (import.meta.env.DEV) (window as unknown as { styx: Phaser.Game }).styx = game;
