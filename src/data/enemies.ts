@@ -63,10 +63,20 @@ export const enemyDamage = (def: EnemyDef, level: number) => def.damage * (1 + (
 export const bossHealth = (def: EnemyDef, level: number) => Math.round(enemyHealth(def, level) * (1 + (level - 1) * 0.12));
 
 /**
- * Mob density grows with the hero's level: one more pack on the shore every three levels (7 at level 1, up to 12
- * from level 16), and one more shade in every pack every five levels (up to 2 more from level 11).
+ * Mob density grows with the hero's level: one more pack on the shore every three levels (7 at level 1, 10 at
+ * level 10), and one more shade in every pack every five levels (up to 2 more from level 11). Past level 10 the
+ * shore holds twice as many packs: 20 at level 11, up to 24 from level 16.
  */
-export const packsAlive = (level: number) => Math.min(12, 7 + Math.floor((level - 1) / 3));
+export const packsAlive = (level: number) => {
+  const base = Math.min(12, 7 + Math.floor((level - 1) / 3));
+  return level > 10 ? base * 2 : base;
+};
+
+/**
+ * New heroes draw less attention: below level 5 enemies notice them from closer and give up the chase sooner.
+ * 60% of the usual range at level 1, 10% more each level, the full range from level 5.
+ */
+export const aggroScale = (level: number) => (level >= 5 ? 1 : 0.6 + 0.1 * (level - 1));
 export const extraShades = (level: number) => Math.min(2, Math.floor((level - 1) / 5));
 
 /** Packs that spawn around the shore. */

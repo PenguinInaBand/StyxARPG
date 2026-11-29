@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ART, ART_RES } from '../data/art';
-import { ENEMIES, PACKS, bossHealth, enemyDamage, enemyHealth, enemyXp, extraShades, packsAlive, type EnemyDef, type EnemyId } from '../data/enemies';
+import { ENEMIES, PACKS, bossHealth, enemyDamage, enemyHealth, enemyXp, extraShades, packsAlive, aggroScale, type EnemyDef, type EnemyId } from '../data/enemies';
 import { RARITY, type Slot } from '../data/items';
 import { SKILL_BY_ID, SPEED_SCALED, rankScale, type BarSlot, type SkillId } from '../data/skills';
 import { TIER_LEVELS, resetCost, type NodeId } from '../data/tree';
@@ -1339,13 +1339,19 @@ export class GameScene extends Phaser.Scene {
     const comp: EnemyId[] = [...PACKS[Math.floor(Math.random() * PACKS.length)]];
     for (let i = extraShades(this.player.level); i > 0; i--) comp.push('shade');
     let cx = 0, cy = 0;
-    for (let tries = 0; tries < 40; tries++) {
+    let fallback: [number, number] | null = null;
+    let placed = false;
+    for (let tries = 0; tries < 40 && !placed; tries++) {
       cx = 120 + Math.random() * (WORLD_W - 240);
       cy = BANK_Y + 140 + Math.random() * (WORLD_H - BANK_Y - 220);
       const farFromPlayer = Phaser.Math.Distance.Between(cx, cy, this.player.x, this.player.y) > 650;
-      const farFromPacks = this.enemies.every((e) => !e.alive || Phaser.Math.Distance.Between(cx, cy, e.x, e.y) > 300);
-      if (farFromPlayer && farFromPacks && !spawnBlocked(this, cx, cy)) break;
+      if (!farFromPlayer || spawnBlocked(this, cx, cy)) continue;
+      fallback = [cx, cy];
+      // A dense shore can run out of room 300 apart, so later tries accept packs closer together, never closer to the hero.
+      const gap = tries < 20 ? 300 : tries < 32 ? 200 : 120;
+      placed = this.enemies.every((e) => !e.alive || Phaser.Math.Distance.Between(cx, cy, e.x, e.y) > gap);
     }
+    if (!placed && fallback) [cx, cy] = fallback;
     const id = this.nextPackId++;
     log('SPAWN', `pack ${id}: ${comp.join(', ')} at ${Math.round(cx)},${Math.round(cy)}`);
     this.packCounts.set(id, comp.length);
@@ -1434,10 +1440,11 @@ export class GameScene extends Phaser.Scene {
 
       // Cloak of Night: enemies lose sight of the Huntress.
       const hidden = p.dead || p.veil > 0;
+      const aggro = def.aggro * aggroScale(p.level);
       if (hidden && !foe && e.state !== 'idle') { e.state = 'idle'; e.glow?.setVisible(false); e.sprite.setScale(e.baseScale); }
       switch (e.state) {
         case 'idle':
-          if ((!hidden || foe) && dist < def.aggro) e.state = 'chase';
+          if ((!hidden || foe) && dist < aggro) e.state = 'chase';
           break;
         case 'chase': {
           e.facing = rotateToward(e.facing, toPlayer, 6 * dt);
@@ -1450,7 +1457,7 @@ export class GameScene extends Phaser.Scene {
             else if (dist > far) this.moveCircle(e, def.radius, Math.cos(toPlayer) * speed * dt, Math.sin(toPlayer) * speed * dt);
             if (dist < def.attackRange && e.timer <= 0) { e.state = 'windup'; e.timer = def.windup; e.glow?.setVisible(true); }
           }
-          if (dist > def.aggro * 1.8) e.state = 'idle';
+          if (dist > aggro * 1.8) e.state = 'idle';
           break;
         }
         case 'windup': {
