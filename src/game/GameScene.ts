@@ -2,12 +2,12 @@ import Phaser from 'phaser';
 import { ART, ART_RES } from '../data/art';
 import { ENEMIES, PACKS, bossHealth, enemyDamage, enemyHealth, enemyXp, extraShades, packsAlive, aggroScale, type EnemyDef, type EnemyId } from '../data/enemies';
 import { RARITY, type Slot } from '../data/items';
-import { SKILL_BY_ID, SPEED_SCALED, rankScale, type BarSlot, type SkillId } from '../data/skills';
+import { SKILL_BY_ID, SLOT_KEY, SPEED_SCALED, rankScale, type BarSlot, type SkillId } from '../data/skills';
 import { TIER_LEVELS, resetCost, type NodeId } from '../data/tree';
 import { currentClass, type ClassId } from '../data/classes';
 import { castOracle, drawOracle, oracleDamageMult, oracleOnKill, updateOracle, type Zone, type Tether } from './oracle';
 import type { Hud } from '../ui/hud';
-import { buyPrice, generateItem, refreshUnique, reserveUids, salvageValue, sortItems, type Item, type SortMode } from './items';
+import { buyPrice, canReroll, generateItem, rerollAffix, rerollCost, refreshUnique, reserveUids, salvageValue, sortItems, type Item, type SortMode } from './items';
 import { clearSave, loadSave, writeSave } from './save';
 import { BAG_SIZE, MAX_DRAUGHTS, MAX_LEVEL, Player, TOLL_MAX, xpToNext } from './player';
 import { makeTextures } from './textures';
@@ -141,7 +141,17 @@ interface Loot {
   extra: Phaser.GameObjects.GameObject[];
   amount: number;
   item?: Item;
+  /** Seconds on the ground. Draughts sink into the sand after DRAUGHT_LIFE. */
+  age: number;
+  /** Obols being drawn toward the hero. */
+  magnet?: boolean;
 }
+
+/** Draughts left on the ground vanish after this many seconds, blinking for the last few. */
+const DRAUGHT_LIFE = 30;
+const DRAUGHT_BLINK = 5;
+/** Obols fly to the hero from this far away (five times the old pickup reach). */
+const OBOL_MAGNET = 96 * 5;
 
 interface Pool { x: number; y: number; r: number; life: number; img: Phaser.GameObjects.Image }
 
@@ -285,14 +295,14 @@ export class GameScene extends Phaser.Scene {
     this.input.mouse?.disableContextMenu();
     const kb = this.input.keyboard!;
     this.keys = kb.addKeys('W,A,S,D,SHIFT') as Record<string, Phaser.Input.Keyboard.Key>;
-    kb.on('keydown-ONE', () => this.castSlot('1'));
-    kb.on('keydown-TWO', () => this.castSlot('2'));
-    kb.on('keydown-THREE', () => this.castSlot('3'));
-    kb.on('keydown-FOUR', () => this.castSlot('4'));
+    // Skills sit around WASD: Q, E, R, F. At Charon's Landing, with the ferry waiting, E calls the ferryman instead.
+    kb.on('keydown-Q', () => this.castSlot('1'));
+    kb.on('keydown-E', () => { if (!callFerryman(this)) this.castSlot('2'); });
+    kb.on('keydown-R', () => this.castSlot('3'));
+    kb.on('keydown-F', () => this.castSlot('4'));
     kb.on('keydown-SPACE', () => this.dodge());
-    kb.on('keydown-Q', () => this.drinkDraught());
+    kb.on('keydown-G', () => this.drinkDraught());
     kb.on('keydown-I', () => this.hud.toggleInventory());
-    kb.on('keydown-E', () => callFerryman(this));
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (!this.started || this.paused || this.player.dead) return;
@@ -346,7 +356,7 @@ export class GameScene extends Phaser.Scene {
   /** Casts whatever skill sits in a bar slot. Holding the button only repeats skills without a real cooldown. */
   private castSlot(slot: BarSlot, held = false) {
     const id = this.player.loadout[slot];
-    if (!id) { if (!held) this.hud.toast(`Nothing on ${slot === 'RMB' ? 'right click' : `key ${slot}`}. Press K to learn and place skills.`); return; }
+    if (!id) { if (!held) this.hud.toast(`Nothing on ${slot === 'RMB' ? 'right click' : `key ${SLOT_KEY[slot]}`}. Press K to learn and place skills.`); return; }
     if (held && this.cooldownTotal(id) >= 1.5) return;
     this.castAtPointer(id);
   }
@@ -458,7 +468,7 @@ export class GameScene extends Phaser.Scene {
     if (this.cls === 'psychopomp') updatePsychopomp(this, dt);
     if (this.cls === 'huntress') updateHuntress(this, dt);
     if (!p.dead) updateUniques(this, dt);
-    this.updateLoot();
+    this.updateLoot(dt);
     this.updateRespawns(dt);
     this.drawFx();
     this.hud.update();
@@ -1663,15 +1673,32 @@ export class GameScene extends Phaser.Scene {
     }
     sprite.setScale(0.2);
     this.tweens.add({ targets: sprite, scale: 1, y: y - 6, duration: 180, ease: 'Back.out', yoyo: false });
-    this.loot.push({ kind, x, y, sprite, extra, amount, item });
+    this.loot.push({ kind, x, y, sprite, extra, amount, item, age: 0 });
   }
 
-  private updateLoot() {
+  private updateLoot(dt: number) {
     const p = this.player;
-    if (p.dead) return;
     for (const l of this.loot) {
-      const d = Phaser.Math.Distance.Between(l.x, l.y, p.x, p.y);
-      const reach = l.kind === 'item' ? 68 : 96;
+      if (l.kind !== 'draught') continue;
+      l.age += dt;
+      const left = DRAUGHT_LIFE - l.age;
+      if (left <= 0) { this.removeLoot(l); continue; }
+      if (left < DRAUGHT_BLINK) l.sprite.setAlpha(Math.sin(l.age * (left < 2 ? 22 : 12)) > 0 ? 1 : 0.25);
+    }
+    if (p.dead) { this.loot = this.loot.filter((l) => l.amount !== -1); return; }
+    for (const l of this.loot) {
+      if (l.amount === -1) continue;
+      let d = Phaser.Math.Distance.Between(l.x, l.y, p.x, p.y);
+      if (l.kind === 'obol' && (l.magnet || d <= OBOL_MAGNET)) {
+        // Drawn in, speeding up as it closes, so it never trails behind a running hero.
+        if (!l.magnet) { l.magnet = true; this.tweens.killTweensOf(l.sprite); l.sprite.setScale(1); }
+        const step = Math.min(d, (520 + (OBOL_MAGNET - Math.min(d, OBOL_MAGNET)) * 2.2) * dt);
+        const a = Math.atan2(p.y - l.y, p.x - l.x);
+        l.x += Math.cos(a) * step; l.y += Math.sin(a) * step;
+        l.sprite.setPosition(l.x, l.y - 6);
+        d -= step;
+      }
+      const reach = l.kind === 'item' ? 68 : l.kind === 'obol' ? 24 : 96;
       if (d > reach) continue;
       if (l.kind === 'obol') { p.obols += l.amount; this.floatText(l.x, l.y - 10, `+${l.amount} obols`, '#e0b454', 14); }
       else if (l.kind === 'draught') {
@@ -1694,12 +1721,17 @@ export class GameScene extends Phaser.Scene {
         this.hud.toast(`Picked up ${l.item.name}`, RARITY[l.item.rarity].color);
         this.hud.refreshInventory();
       }
-      l.amount = -1;
-      this.tweens.killTweensOf([l.sprite, ...l.extra]);
-      l.sprite.destroy();
-      l.extra.forEach((o) => o.destroy());
+      this.removeLoot(l);
     }
     this.loot = this.loot.filter((l) => l.amount !== -1);
+  }
+
+  /** Takes a piece of loot off the ground. It leaves the list on the next filter. */
+  private removeLoot(l: Loot) {
+    l.amount = -1;
+    this.tweens.killTweensOf([l.sprite, ...l.extra]);
+    l.sprite.destroy();
+    l.extra.forEach((o) => o.destroy());
   }
 
   // ---------------------------------------------------------------- inventory actions (called by the HUD)
@@ -1818,6 +1850,23 @@ export class GameScene extends Phaser.Scene {
     this.hud.toast(`Bought ${item.name}`, RARITY[item.rarity].color);
     this.hud.refreshInventory();
     this.saveProgress();
+  }
+
+  /** Rerolls one stat on an item the hero carries or wears, for obols. Returns whether it went through. */
+  rerollStat(uid: number, index: number) {
+    const p = this.player;
+    const item = [...Object.values(p.equipped), ...p.bag].find((i) => i?.uid === uid);
+    if (!item || !canReroll(item) || !item.affixes[index]) return false;
+    const cost = rerollCost(item);
+    if (p.obols < cost) { this.hud.toast(`You need ${cost - p.obols} more obols.`); return false; }
+    p.obols -= cost;
+    const before = item.affixes[index].key;
+    rerollAffix(item, index);
+    log('SHOP', `rerolled ${before} -> ${item.affixes[index].key} on ${item.name} for ${cost}`);
+    const worn = Object.values(p.equipped).some((i) => i?.uid === uid);
+    if (worn) this.afterGearChange();
+    else { this.hud.refreshInventory(); this.saveProgress(); }
+    return true;
   }
 
   buyBack(index: number) {

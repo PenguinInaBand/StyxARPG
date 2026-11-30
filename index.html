@@ -35,7 +35,7 @@
       <div class="stat hp">
         <div class="lbl"><span>Health</span><span id="hpText"></span></div>
         <div class="bar"><i id="hpFill"></i></div>
-        <div class="sub">Draughts <b id="draughts">3</b> <kbd>Q</kbd></div>
+        <div class="sub">Draughts <b id="draughts">3</b> <kbd>G</kbd></div>
       </div>
       <div class="skills" id="skills"></div>
       <div class="stat res">
@@ -75,6 +75,12 @@
             <div id="shop" class="shop-grid"></div>
             <div class="shopbar"><span class="purse"><span class="coin" aria-hidden="true"></span><b id="shopObols" data-obols>0</b> obols</span>
               <button type="button" id="restock">Restock</button></div>
+            <details id="rerollBox" class="buybox">
+              <summary class="subhead">Reroll a stat</summary>
+              <p class="hint">Pick an item you carry or wear, then one of its stats. The merchant rolls it again: a new value, or a different stat. Each reroll of the same item costs more. Uniques can't be rerolled.</p>
+              <div id="rerollItems" class="shop-grid reroll-grid"></div>
+              <div id="rerollStats" class="reroll-stats"></div>
+            </details>
             <details id="buybackBox" class="buybox">
               <summary class="subhead">Buy back <span id="buybackCount"></span></summary>
               <div id="buyback" class="shop-grid"></div>
@@ -129,12 +135,12 @@
           <div><kbd>Left click</kbd><span>Move. Hold it to keep walking and auto-attack anything in reach.</span></div>
           <div><kbd>W A S D</kbd><span>Move with the keyboard instead</span></div>
           <div><kbd>Shift + click</kbd><span>Attack in place</span></div>
-          <div><span class="keys"><kbd>Right click</kbd> <kbd>1 2 3 4</kbd></span><span>The skills you place on your bar</span></div>
+          <div><span class="keys"><kbd>Right click</kbd> <kbd>Q E R F</kbd></span><span>The skills you place on your bar</span></div>
           <div><kbd>K</kbd><span>Skill tree: spend points, choose upgrades, place skills</span></div>
           <div><kbd>Space</kbd><span>Dodge roll</span></div>
-          <div><kbd>Q</kbd><span>Drink a healing draught</span></div>
+          <div><kbd>G</kbd><span>Drink a healing draught</span></div>
           <div><kbd>I</kbd><span>Inventory and the merchant</span></div>
-          <div><kbd>E</kbd><span>Call the ferryman, at Charon's Landing on the riverbank</span></div>
+          <div><kbd>E</kbd><span>At Charon's Landing on the riverbank, call the ferryman</span></div>
           <div><span class="keys"><kbd>P</kbd> <kbd>Esc</kbd></span><span>Pause</span></div>
         </div>
         <p class="note">Verdigris green always means danger. Gold always means loot.</p>

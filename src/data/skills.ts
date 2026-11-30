@@ -31,6 +31,8 @@ export type BranchId = 'Phalanx' | 'Dory' | 'Fury of Ares' | 'Sunfire' | 'Storm'
 /** Skill bar slots. Left click is always the chosen basic attack; the rest are chosen in the skill tree. */
 export type BarSlot = 'RMB' | '1' | '2' | '3' | '4';
 export const BAR_SLOTS: BarSlot[] = ['RMB', '1', '2', '3', '4'];
+/** The key each slot is cast with. Slots keep their old ids ('1' to '4') so saves carry over. */
+export const SLOT_KEY: Record<'LMB' | BarSlot, string> = { LMB: 'LMB', RMB: 'RMB', 1: 'Q', 2: 'E', 3: 'R', 4: 'F' };
 
 export interface UpgradeDef { name: string; text: string }
 
@@ -228,7 +230,7 @@ const ORACLE: Omit<SkillDef, 'cls'>[] = [
   // ------------------------------------------------------------ Storm
   {
     id: 'spark', name: 'Spark', branch: 'Storm', tier: 1, maxRank: 5, cooldown: 0.35, cost: 8, mult: 0.55, range: 260, arc: 0,
-    text: (r) => `Throw three crackling sparks that dart about in front of you, each dealing ${pct(0.55 * rankScale(r))} weapon damage.`,
+    text: (r) => `Throw three crackling sparks toward the cursor, each dealing ${pct(0.55 * rankScale(r))} weapon damage.`,
     upgrades: [
       { name: 'Static', text: 'Every spark that hits gives back 2 Insight.' },
       { name: 'Overcharge', text: 'Sparks pass through enemies and keep going.' },

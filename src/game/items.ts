@@ -16,6 +16,8 @@ export interface Item {
   unique?: UniquePower;
   power?: string;
   flavor?: string;
+  /** How many times the merchant has rerolled one of its stats. Each reroll costs more than the last. */
+  rerolls?: number;
 }
 
 let nextUid = 1;
@@ -79,7 +81,7 @@ export function generateItem(level: number, rarityBonus = 0, cls: ClassId = 'hop
   const base = pick(BASES.filter((b) => !b.cls || b.cls === cls));
   const [lo, hi] = RARITY[rarity].affixes;
   const count = lo + Math.floor(rand() * (hi - lo + 1));
-  const pool = (Object.keys(STATS) as StatKey[]).filter((k) => !(base.type !== 'spear' && base.type !== 'staff' && base.type !== 'bow' && k === 'damage' && rand() < 0.5));
+  const pool = statPool(base.type);
   const affixes: { key: StatKey; value: number }[] = [];
   while (affixes.length < count && pool.length) {
     const key = pool.splice(Math.floor(rand() * pool.length), 1)[0];
@@ -88,6 +90,38 @@ export function generateItem(level: number, rarityBonus = 0, cls: ClassId = 'hop
   const name = rarity === 'heroic' ? heroicName(base.type, rand)
     : rarity === 'blessed' ? blessedName(base, affixes[0].key) : base.name;
   return { uid: nextUid++, name, type: base.type, rarity, level, slots: base.slots, implicit: scaleImplicit(base.implicit, level), affixes };
+}
+
+/** Stats an item of this type can roll. Flat damage is half as common off weapons. */
+function statPool(type: ItemType) {
+  return (Object.keys(STATS) as StatKey[]).filter((k) => !(type !== 'spear' && type !== 'staff' && type !== 'bow' && k === 'damage' && rand() < 0.5));
+}
+
+/** Whether the merchant can reroll this item's stats: anything with stats except uniques, whose stats are fixed. */
+export const canReroll = (item: Item) => item.rarity !== 'unique' && item.affixes.length > 0;
+
+/** Obols to reroll one stat: by rarity and item level, and half again for every earlier reroll of the same item. */
+export function rerollCost(item: Item): number {
+  const m = { common: 8, blessed: 20, heroic: 50, unique: 0 }[item.rarity];
+  return Math.round(m * (1 + item.level * 0.2) * Math.pow(1.5, item.rerolls ?? 0));
+}
+
+/**
+ * Replaces one stat with a fresh roll at the item's level. It may come back as the same stat with a new value, or as
+ * any stat the item doesn't already have. A blessed item is named after its first stat, so its name follows that one.
+ */
+export function rerollAffix(item: Item, index: number) {
+  const old = item.affixes[index];
+  if (!old) return;
+  const taken = new Set(item.affixes.filter((_, i) => i !== index).map((a) => a.key));
+  const pool = statPool(item.type).filter((k) => !taken.has(k));
+  const key = pick(pool.length ? pool : [old.key]);
+  item.affixes[index] = { key, value: rollStat(key, item.level) };
+  item.rerolls = (item.rerolls ?? 0) + 1;
+  if (item.rarity === 'blessed' && index === 0) {
+    const base = BASES.find((b) => b.type === item.type && item.name.startsWith(b.name));
+    if (base) item.name = blessedName(base, key);
+  }
 }
 
 function scaleImplicit(imp: Partial<Record<StatKey, number>>, level: number) {

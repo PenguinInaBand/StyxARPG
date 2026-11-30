@@ -165,9 +165,10 @@ export function castOracle(s: GameScene, id: SkillId, angle: number, dmg: number
     case 'spark': {
       const pierce = s.up('spark', 1);
       const refund = s.up('spark', 0) ? 2 : 0;
+      // A tight fan centred on the cursor, so the sparks go where you point rather than scattering around it.
       for (let i = 0; i < 3; i++) {
-        const a = angle + (Math.random() - 0.5) * 0.7;
-        const speed = 560 + Math.random() * 160;
+        const a = angle + (i - 1) * 0.15 + (Math.random() - 0.5) * 0.08;
+        const speed = 600 + Math.random() * 100;
         s.fireProjectile('spark', p.x, p.y, a, speed, def.range / speed, 9, 'player', dmg, pierce, 1, {
           lightning: true,
           valorOnHit: refund + s.sr('staticField') || undefined,
