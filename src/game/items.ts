@@ -33,6 +33,13 @@ function rollStat(key: StatKey, level: number): number {
   return s.scales ? v * levelScale(level) : v;
 }
 
+/** The lowest and highest value a random stat can roll on an item of this level. */
+export function statRange(key: StatKey, level: number): [number, number] {
+  const s = STATS[key];
+  const k = s.scales ? levelScale(level) : 1;
+  return [s.min * k, s.max * k];
+}
+
 function rollRarity(bonus = 0): Rarity {
   const entries = Object.entries(RARITY) as [Rarity, (typeof RARITY)[Rarity]][];
   const weights = entries.map(([r, d]) => (r === 'common' ? Math.max(5, d.weight - bonus * 20) : d.weight * (1 + bonus)));

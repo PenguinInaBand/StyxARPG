@@ -117,6 +117,10 @@ kbd { font-family: var(--body); font-size: 11px; font-weight: 600; padding: 1px 
 .tooltip ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .tooltip li::before { content: "✦"; color: var(--gilt); font-size: .7em; margin-right: .7em; vertical-align: .15em; }
 .tooltip li.implicit { color: var(--marble-dim); }
+/* Roll ranges: hidden until Shift is held. */
+.range { display: none; margin-left: .6em; font-size: 11px; color: var(--marble-dim); letter-spacing: .02em; }
+.range::before { content: "["; } .range::after { content: "]"; }
+body.show-ranges .range { display: inline; }
 .tooltip p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--marble); }
 .tooltip .unique { color: var(--verdigris); font-size: 13px; line-height: 1.5; }
 .tooltip .flavor { font-family: var(--display); font-style: italic; font-size: 16px; color: var(--marble-dim); }

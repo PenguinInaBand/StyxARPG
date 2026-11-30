@@ -44,6 +44,12 @@ export const TIER_LEVELS = [1, 1, 3, 6, 10] as const;
 export const pointsForLevel = (level: number) => level * 2;
 /** Resetting the tree is free up to level 5, then costs obols. */
 export const resetCost = (level: number) => (level <= 5 ? 0 : level * 12);
+/**
+ * Taking back a single point (a rank or an upgrade) costs obols too, free up to level 5 like the full reset. It is
+ * priced so that taking back every point one at a time costs a little more than the Reset tree button: at level 20,
+ * 40 points at 7 obols is 280 against the button's 240.
+ */
+export const refundCost = (level: number) => (level <= 5 ? 0 : Math.ceil((resetCost(level) * 1.1) / pointsForLevel(level)));
 
 export const BRANCHES: { id: BranchId; cls: ClassId; focus: string }[] = [
   { id: 'Phalanx', cls: 'hoplite', focus: 'Blocking and counterattacks' },
