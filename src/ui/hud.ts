@@ -1,9 +1,9 @@
 import { RARITY, STATS, type Slot, type StatKey } from '../data/items';
 import { BAR_SLOTS, SLOT_KEY, SKILLS, SKILL_BY_ID, type BarSlot, type BranchId, type SkillId } from '../data/skills';
-import { BRANCHES, NODE_BY_ID, PASSIVES, PASSIVE_BY_ID, TIER_LEVELS, resetCost, type NodeId, type PassiveId } from '../data/tree';
+import { BRANCHES, NODE_BY_ID, PASSIVES, PASSIVE_BY_ID, TIER_LEVELS, refundCost, resetCost, type NodeId, type PassiveId } from '../data/tree';
 import type { GameScene } from '../game/GameScene';
 import { bossHud } from '../game/boss';
-import { buyPrice, canReroll, itemStats, rerollCost, salvageValue, type Item, type SortMode } from '../game/items';
+import { buyPrice, canReroll, itemStats, rerollCost, salvageValue, statRange, type Item, type SortMode } from '../game/items';
 import { MAX_LEVEL, TOLL_MAX, xpToNext } from '../game/player';
 
 const ICONS: Record<SkillId, string> = {
@@ -110,6 +110,8 @@ export class Hud {
   private fadeTargets: HTMLElement[] = [];
   private toastTimer = 0;
   private lastBuffs = '';
+  /** The last mouse position a tooltip was placed at, to place it again when Shift changes its size. */
+  private lastMouse: MouseEvent | null = null;
 
   bind(scene: GameScene) {
     this.scene = scene;
@@ -145,6 +147,15 @@ export class Hud {
         else this.togglePause();
       }
     });
+    // Holding Shift shows each item stat's roll range in the tooltips and the reroll box.
+    const showRanges = (on: boolean) => {
+      if (document.body.classList.contains('show-ranges') === on) return;
+      document.body.classList.toggle('show-ranges', on);
+      if (this.lastMouse && !$('tooltip').hidden) this.moveTooltip(this.lastMouse);
+    };
+    window.addEventListener('keydown', (ev) => { if (ev.key === 'Shift') showRanges(true); });
+    window.addEventListener('keyup', (ev) => { if (ev.key === 'Shift') showRanges(false); });
+    window.addEventListener('blur', () => showRanges(false));
     window.addEventListener('blur', () => { if (this.scene.started) this.togglePause(true); });
     this.refreshInventory();
     this.refreshTree();
@@ -458,7 +469,11 @@ export class Hud {
         this.rerollFresh = i;
         if (!this.scene.rerollStat(item.uid, i)) this.rerollFresh = -1;
       });
-      row.append(Object.assign(document.createElement('span'), { textContent: STATS[a.key].label(a.value) }), btn);
+      const [lo, hi] = statRange(a.key, item.level);
+      const fmt = (v: number) => (STATS[a.key].percent ? `${Math.round(v * 100)}%` : `${Math.round(v)}`);
+      const label = document.createElement('span');
+      label.innerHTML = `${STATS[a.key].label(a.value)}<span class="range">${fmt(lo)}–${fmt(hi)}</span>`;
+      row.append(label, btn);
       box.appendChild(row);
     });
   }
@@ -480,16 +495,31 @@ export class Hud {
     return cell;
   }
 
+  /**
+   * An item's stat lines. Each carries its roll range, shown only while Shift is held (see the show-ranges class):
+   * random stats show the lowest and highest roll at the item's level, base stats and a unique's stats are fixed.
+   */
+  private statLines(item: Item) {
+    const range = (text: string) => `<span class="range">${text}</span>`;
+    const fmt = (k: StatKey, v: number) => (STATS[k].percent ? `${Math.round(v * 100)}%` : `${Math.round(v)}`);
+    return [
+      ...Object.entries(item.implicit).map(([k, v]) => `<li class="implicit">${STATS[k as StatKey].label(v as number)}${range('base')}</li>`),
+      ...item.affixes.map((a) => {
+        if (item.rarity === 'unique') return `<li>${STATS[a.key].label(a.value)}${range('fixed')}</li>`;
+        const [lo, hi] = statRange(a.key, item.level);
+        return `<li>${STATS[a.key].label(a.value)}${range(`${fmt(a.key, lo)}–${fmt(a.key, hi)}`)}</li>`;
+      }),
+    ];
+  }
+
   private itemTooltip(item: Item, price?: number, verb = 'buy') {
     const p = this.scene.player;
     const r = RARITY[item.rarity];
-    const lines = [
-      ...Object.entries(item.implicit).map(([k, v]) => `<li class="implicit">${STATS[k as keyof typeof STATS].label(v as number)}</li>`),
-      ...item.affixes.map((a) => `<li>${STATS[a.key].label(a.value)}</li>`),
-    ];
+    const lines = this.statLines(item);
     const isEquipped = Object.values(p.equipped).some((x) => x?.uid === item.uid);
-    const hint = price !== undefined ? `Price ${price} obols · Double-click to ${verb}`
-      : isEquipped ? 'Double-click to unequip' : 'Double-click to equip · Right-click to salvage';
+    const shift = item.affixes.length && item.rarity !== 'unique' ? ' · Hold Shift for roll ranges' : '';
+    const hint = (price !== undefined ? `Price ${price} obols · Double-click to ${verb}`
+      : isEquipped ? 'Double-click to unequip' : 'Double-click to equip · Right-click to salvage') + shift;
     return `
       <div class="rarity-band" style="--rc:${r.color}">${r.label}</div>
       <div class="tname" style="color:${r.color}">${item.name}</div>
@@ -566,10 +596,7 @@ export class Hud {
 
   private equippedCard(item: Item, slotName?: string) {
     const r = RARITY[item.rarity];
-    const lines = [
-      ...Object.entries(item.implicit).map(([k, v]) => `<li class="implicit">${STATS[k as StatKey].label(v as number)}</li>`),
-      ...item.affixes.map((a) => `<li>${STATS[a.key].label(a.value)}</li>`),
-    ];
+    const lines = this.statLines(item);
     return `
       <div class="eq-band">Equipped${slotName ? ` · ${slotName}` : ''}</div>
       <div class="rarity-band" style="--rc:${r.color}">${r.label}</div>
@@ -736,6 +763,21 @@ export class Hud {
     el.addEventListener('mouseleave', () => this.hideTooltip());
   }
 
+  /** The tooltip line about right-clicking to take a point back, or '' when there's nothing to take back. */
+  private refundHint(id: NodeId) {
+    const p = this.scene.player;
+    if (p.rank(id) <= 0) return '';
+    const why = p.refundBlockReason(id);
+    if (why) return ` ${why}.`;
+    const cost = refundCost(p.level);
+    return ` Right-click to take back a point${cost ? ` (${cost} obols)` : ' (free until level 6)'}.`;
+  }
+
+  /** Right-click on a tree node takes a rank back. */
+  private onRefund(el: HTMLElement, refund: () => void) {
+    el.addEventListener('contextmenu', (ev) => { ev.preventDefault(); refund(); this.hideTooltip(); });
+  }
+
   private nodeState(id: NodeId) {
     const p = this.scene.player;
     const rank = p.rank(id);
@@ -758,6 +800,7 @@ export class Hud {
     el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg>${this.pips(st.rank, st.max)}`;
     el.setAttribute('aria-label', `${SKILL_BY_ID[id].name}, rank ${st.rank} of ${st.max}`);
     el.addEventListener('click', () => { this.scene.learnNode(id); this.hideTooltip(); });
+    if (!pickable) this.onRefund(el, () => this.scene.refundNode(id));
     if (st.learned && !def.basic) {
       el.draggable = true;
       el.addEventListener('dragstart', (ev) => { ev.dataTransfer?.setData('text/skill', id); this.hideTooltip(); });
@@ -772,6 +815,7 @@ export class Hud {
       hint = st.can ? `Click to ${st.learned ? 'add a rank' : 'learn'}.${st.learned ? ' Drag it onto the bar above to place it.' : ''}`
         : `${st.why}.${st.learned ? ' Drag it onto the bar above to place it.' : ''}`;
     }
+    if (!pickable) hint += this.refundHint(id);
     this.tip(el, () => this.skillTooltip(id, undefined, hint));
     return el;
   }
@@ -785,9 +829,12 @@ export class Hud {
     el.className = `chip${chosen === choice ? ' on' : chosen !== undefined ? ' off' : !why ? ' can' : ''}`;
     el.textContent = name;
     el.addEventListener('click', () => { this.scene.chooseUpgrade(id, choice); this.hideTooltip(); });
+    if (chosen === choice) this.onRefund(el, () => this.scene.refundUpgrade(id));
     const u = SKILL_BY_ID[id].upgrades[choice];
+    const cost = refundCost(p.level);
+    const back = `Right-click it to take it back${cost ? ` (${cost} obols)` : ' (free until level 6)'}`;
     this.tip(el, () => `<div class="tname">${u.name}</div><div class="ttype">Upgrade for ${SKILL_BY_ID[id].name}</div><div class="div"></div><p>${u.text}</p>
-      <div class="hint">${chosen === choice ? 'Chosen' : chosen !== undefined ? 'You chose the other upgrade. Reset the tree to switch.' : why ? `${why}.` : 'Click to choose. You can only have one of the two.'}</div>`);
+      <div class="hint">${chosen === choice ? `Chosen. ${back}.` : chosen !== undefined ? `You chose the other upgrade. ${back}, then pick this one.` : why ? `${why}.` : 'Click to choose. You can only have one of the two.'}</div>`);
     return el;
   }
 
@@ -801,7 +848,8 @@ export class Hud {
       + (d.keystone ? '' : this.pips(st.rank, st.max)) + `<span class="nname">${d.name}</span>`;
     el.setAttribute('aria-label', `${d.name}, rank ${st.rank} of ${st.max}`);
     el.addEventListener('click', () => { this.scene.learnNode(id); this.hideTooltip(); });
-    this.tip(el, () => this.passiveTooltip(id, st.can ? `Click to ${st.learned ? 'add a rank' : 'learn'}.` : `${st.why}.`));
+    this.onRefund(el, () => this.scene.refundNode(id));
+    this.tip(el, () => this.passiveTooltip(id, (st.can ? `Click to ${st.learned ? 'add a rank' : 'learn'}.` : `${st.why}.`) + this.refundHint(id)));
     return el;
   }
 
@@ -822,6 +870,7 @@ export class Hud {
   }
 
   private moveTooltip(ev: MouseEvent) {
+    this.lastMouse = ev;
     const t = $('tooltip');
     const pad = 16;
     const w = t.offsetWidth, h = t.offsetHeight;

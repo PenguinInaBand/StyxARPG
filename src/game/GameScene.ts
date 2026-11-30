@@ -3,7 +3,7 @@ import { ART, ART_RES } from '../data/art';
 import { ENEMIES, PACKS, bossHealth, enemyDamage, enemyHealth, enemyXp, extraShades, packsAlive, aggroScale, type EnemyDef, type EnemyId } from '../data/enemies';
 import { RARITY, type Slot } from '../data/items';
 import { SKILL_BY_ID, SLOT_KEY, SPEED_SCALED, rankScale, type BarSlot, type SkillId } from '../data/skills';
-import { TIER_LEVELS, resetCost, type NodeId } from '../data/tree';
+import { TIER_LEVELS, refundCost, resetCost, type NodeId } from '../data/tree';
 import { currentClass, type ClassId } from '../data/classes';
 import { castOracle, drawOracle, oracleDamageMult, oracleOnKill, updateOracle, type Zone, type Tether } from './oracle';
 import type { Hud } from '../ui/hud';
@@ -1019,6 +1019,12 @@ export class GameScene extends Phaser.Scene {
     if (!this.started || this.paused || p.dead || p.draughts <= 0 || p.health >= p.stats.maxHealth) return;
     if (this.sr('tollTaker')) { this.floatText(p.x, p.y - 50, 'The Toll Taker drinks only life', '#b9b2a4', 16); return; }
     p.draughts--;
+    this.healFromDraught();
+  }
+
+  /** What a draught does when drunk, from the belt or straight off the ground. */
+  private healFromDraught() {
+    const p = this.player;
     const heal = Math.round(p.stats.maxHealth * 0.45 * (this.sr('bloodied') ? 0.5 : 1));
     p.health = Math.min(p.stats.maxHealth, p.health + heal);
     this.floatText(p.x, p.y - 50, `+${heal}`, '#e07a55', 22);
@@ -1703,8 +1709,10 @@ export class GameScene extends Phaser.Scene {
       if (d > reach) continue;
       if (l.kind === 'obol') { p.obols += l.amount; this.floatText(l.x, l.y - 10, `+${l.amount} obols`, '#e0b454', 14); }
       else if (l.kind === 'draught') {
-        if (p.draughts >= MAX_DRAUGHTS) continue;
-        p.draughts++;
+        if (p.draughts < MAX_DRAUGHTS) p.draughts++;
+        // A full belt drinks the draught on the spot if the hero is hurt; otherwise it stays on the ground.
+        else if (p.health < p.stats.maxHealth && !this.sr('tollTaker')) { this.healFromDraught(); log('LOOT', 'draught drunk on pickup'); }
+        else continue;
       } else if (l.kind === 'toll') {
         this.gainToll();
       } else if (l.item && (l.item.rarity === 'common' || l.item.rarity === 'blessed') && this.autoSalvage[l.item.rarity]) {
@@ -1917,6 +1925,36 @@ export class GameScene extends Phaser.Scene {
     p.chooseUpgrade(id, choice);
     log('TREE', `${id} upgrade ${choice}`);
     this.afterTreeChange();
+  }
+
+  /** Right-click in the tree: give back one rank of a skill or passive, for obols. */
+  refundNode(id: NodeId) {
+    const p = this.player;
+    const why = p.refundBlockReason(id);
+    if (why) { this.hud.toast(`${why}.`); return; }
+    if (!this.payRefund()) return;
+    p.unlearn(id);
+    log('TREE', `${id} refunded to rank ${p.rank(id)}`);
+    this.afterTreeChange();
+  }
+
+  /** Right-click on a chosen upgrade: give it back, for obols. */
+  refundUpgrade(id: SkillId) {
+    const p = this.player;
+    if (p.upgrade(id) === undefined) return;
+    if (!this.payRefund()) return;
+    p.unchooseUpgrade(id);
+    log('TREE', `${id} upgrade refunded`);
+    this.afterTreeChange();
+  }
+
+  private payRefund() {
+    const p = this.player;
+    const cost = refundCost(p.level);
+    if (p.obols < cost) { this.hud.toast(`Taking back a point costs ${cost} obols. You need ${cost - p.obols} more.`); return false; }
+    p.obols -= cost;
+    if (cost) this.hud.toast(`Point returned for ${cost} obols.`);
+    return true;
   }
 
   assignSlot(slot: BarSlot, id: SkillId | null) {

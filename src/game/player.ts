@@ -222,6 +222,38 @@ export class Player {
     return true;
   }
 
+  /** Why a node can't give back a rank, or null if it can. */
+  refundBlockReason(id: NodeId): string | null {
+    const rank = this.rank(id);
+    if (rank <= 0) return 'Not learned';
+    if (id === this.basic && rank <= 1) return "Your basic attack's first rank is free and can't be taken back";
+    // An upgrade needs rank 2 in its skill, so the upgrade has to go first.
+    const skill = SKILL_BY_ID[id as SkillId];
+    if (skill && rank <= 2 && this.upgrades[skill.id] !== undefined) return `Unselect the ${skill.upgrades[this.upgrades[skill.id]!].name} upgrade first`;
+    return null;
+  }
+
+  /** Takes back one rank. A skill that drops to nothing leaves the skill bar. */
+  unlearn(id: NodeId) {
+    if (this.refundBlockReason(id)) return false;
+    const rank = this.rank(id) - 1;
+    if (rank > 0) this.ranks[id] = rank;
+    else {
+      delete this.ranks[id];
+      for (const s of BAR_SLOTS) if (this.loadout[s] === id) this.loadout[s] = null;
+    }
+    this.invalidate();
+    return true;
+  }
+
+  /** Takes back a chosen upgrade, freeing its point and the choice. */
+  unchooseUpgrade(id: SkillId) {
+    if (this.upgrades[id] === undefined) return false;
+    delete this.upgrades[id];
+    this.invalidate();
+    return true;
+  }
+
   upgradeBlockReason(id: SkillId): string | null {
     if (SKILL_BY_ID[id].basic && id !== this.basic) return 'Pick it as your basic attack first';
     if (this.upgrades[id] !== undefined) return 'Already chosen';
