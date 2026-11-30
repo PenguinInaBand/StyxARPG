@@ -56,7 +56,7 @@ An elite gives 4 times the experience and gold, always drops an item with much b
 
 ## Charon
 
-Charon waits at **Charon's Landing**, the stone jetty on the riverbank straight north of where you start. Stand on the calling stone and press **E** to call him. He's scaled to your level like every other enemy, so you can fight him whenever you like, though level 5 or so with a few skills learned is a fair start.
+Charon waits at **Charon's Landing**, the stone jetty on the riverbank straight north of where you start. Stand on the calling stone and press **T** to call him. He's scaled to your level like every other enemy, so you can fight him whenever you like, though level 5 or so with a few skills learned is a fair start.
 
 When he lands, the shore's enemies scatter and a ring of river mist closes around the landing. You can't leave it, and nothing from outside comes in, until one of you falls. His health bar sits at the top of the screen. Every attack is telegraphed in verdigris before it lands, and a dodge roll passes through any of them.
 
@@ -114,7 +114,7 @@ Then open the address it prints, usually http://localhost:5173.
 | K | Skill tree |
 | Space | Dodge roll |
 | G | Drink a healing draught |
-| E | At Charon's Landing, with the ferry waiting, calls the ferryman instead of casting |
+| T | Call the ferryman, standing at Charon's Landing |
 | I | Inventory and the merchant. Double-click to equip, unequip or buy; right-click to salvage. The merchant keeps your last 8 salvaged items to buy back (open **Buy back** under the merchant's stock), and each level up earns a free restock. Tick **Auto-salvage** under the bag to turn common or blessed items into obols as you pick them up. Under **Reroll a stat** the merchant rerolls one stat of an item you carry or wear for obols (uniques excepted); each reroll of the same item costs half again as much. |
 | P or Esc | Pause |
 

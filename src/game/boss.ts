@@ -7,7 +7,7 @@ import { huntSlow } from './huntress';
 import { BANK_Y, DEPTH, type Enemy, type GameScene } from './GameScene';
 
 // Charon, the ferryman, and his landing on the riverbank.
-// Walk to the landing and press E to call him. The fight happens in a ring of river mist around the landing that
+// Walk to the landing and press T to call him. The fight happens in a ring of river mist around the landing that
 // neither you nor the shore's enemies can cross until it ends. He has three phases, and every attack is telegraphed in
 // verdigris before it lands. GameScene runs the shared parts (damage, projectiles, hazards); this file holds the rest.
 
@@ -135,17 +135,17 @@ export function updateLanding(s: GameScene, dt: number) {
   }
   const near = !f.charon && !p.dead && dist(p, LANDING) < LANDING_R + 40;
   f.prompt.setVisible(near);
-  if (near) f.prompt.setText(f.away > 0 ? `The ferry returns in ${Math.ceil(f.away)}s` : 'Press E to call the ferryman');
+  if (near) f.prompt.setText(f.away > 0 ? `The ferry returns in ${Math.ceil(f.away)}s` : 'Press T to call the ferryman');
 }
 
-/** E at the landing: Charon steps off his ferry and the fight begins. Returns false when E should cast its skill instead. */
+/** T at the landing: Charon steps off his ferry and the fight begins. */
 export function callFerryman(s: GameScene): boolean {
   const LANDING = landingSpot();
   const f = s.bossFight;
   const p = s.player;
   if (!s.started || s.paused || p.dead || f.charon) return false;
   if (dist(p, LANDING) > LANDING_R + 40) return false;
-  if (f.away > 0) return false;
+  if (f.away > 0) { s.hud.toast(`The ferry is out on the river. It returns in ${Math.ceil(f.away)}s.`); return false; }
   // Clear the shore inside the ring: the dead scatter when the ferryman lands.
   for (const e of s.enemies) if (e.alive && dist(e, ARENA) < ARENA.r + e.def.radius + 40) s.dismissEnemy(e);
   const e = s.spawnEnemy('charon', LANDING.x, LANDING.y - 50, -1);
