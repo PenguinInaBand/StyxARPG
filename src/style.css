@@ -129,6 +129,8 @@ kbd { font-family: var(--body); font-size: 11px; font-weight: 600; padding: 1px 
 .tooltip ul.delta li.down::before { content: "▼"; color: #e0705a; }
 .tooltip .same { font-size: 12px; color: var(--marble-dim); font-style: italic; }
 .tooltip.side { width: 260px; opacity: .92; }
+.tooltip .eq-split { height: 1px; margin: 6px 0; background: rgba(138,106,50,.6); }
+.tooltip .cmp-tag { margin-left: 6px; padding: 0 5px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); border: 1px solid rgba(216,173,85,.5); }
 .tooltip .eq-band { align-self: flex-start; font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--marble-dim); }
 
 /* Modals */
@@ -333,3 +335,17 @@ kbd { font-family: var(--body); font-size: 11px; font-weight: 600; padding: 1px 
 .pauserow .primary { align-self: auto; }
 .pausecard .classpick { margin: 0; }
 .pausecard .hint { font-size: 12px; }
+
+/* The merchant's reroll: pick an item, then a stat */
+.reroll-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.reroll-grid .cell.picked { outline: 2px solid var(--gold); outline-offset: 2px; }
+.reroll-stats { display: flex; flex-direction: column; gap: 6px; }
+.reroll-stats .rr-name { font-family: var(--display); font-weight: 700; font-size: 18px; }
+.reroll-stats .rr-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 5px 8px; background: rgba(10,7,5,.6); border: 1px solid var(--line); font-size: 13px; font-variant-numeric: tabular-nums; }
+.reroll-stats .rr-row.fresh { border-color: var(--gold); animation: rrFresh 1s ease-out; }
+@keyframes rrFresh { from { background: rgba(240,209,137,.35); } to { background: rgba(10,7,5,.6); } }
+.reroll-stats .rr-row.implicit { color: var(--marble-dim); }
+.reroll-stats button { flex: none; background: rgba(10,7,5,.6); border: 1px solid var(--gilt); padding: 3px 10px; font-size: 12px; }
+.reroll-stats button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
+.reroll-stats button:disabled { opacity: .45; cursor: not-allowed; }
+.reroll-stats button.short { color: #e0573a; }

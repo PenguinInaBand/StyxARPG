@@ -138,14 +138,14 @@ export function updateLanding(s: GameScene, dt: number) {
   if (near) f.prompt.setText(f.away > 0 ? `The ferry returns in ${Math.ceil(f.away)}s` : 'Press E to call the ferryman');
 }
 
-/** E at the landing: Charon steps off his ferry and the fight begins. */
-export function callFerryman(s: GameScene) {
+/** E at the landing: Charon steps off his ferry and the fight begins. Returns false when E should cast its skill instead. */
+export function callFerryman(s: GameScene): boolean {
   const LANDING = landingSpot();
   const f = s.bossFight;
   const p = s.player;
-  if (!s.started || s.paused || p.dead || f.charon) return;
-  if (dist(p, LANDING) > LANDING_R + 40) return;
-  if (f.away > 0) { s.hud.toast(`The ferry is out on the river. It returns in ${Math.ceil(f.away)}s.`); return; }
+  if (!s.started || s.paused || p.dead || f.charon) return false;
+  if (dist(p, LANDING) > LANDING_R + 40) return false;
+  if (f.away > 0) return false;
   // Clear the shore inside the ring: the dead scatter when the ferryman lands.
   for (const e of s.enemies) if (e.alive && dist(e, ARENA) < ARENA.r + e.def.radius + 40) s.dismissEnemy(e);
   const e = s.spawnEnemy('charon', LANDING.x, LANDING.y - 50, -1);
@@ -161,6 +161,7 @@ export function callFerryman(s: GameScene) {
   s.floatText(e.x, e.y - 70, `“${QUOTES.call}”`, '#e6efe9', 22);
   s.hud.toast('Charon, Ferryman of the Dead', '#f0dcae');
   log('BOSS', `Charon called at level ${p.level}`);
+  return true;
 }
 
 // ------------------------------------------------------------------ the fight

@@ -1,9 +1,9 @@
 import { RARITY, STATS, type Slot, type StatKey } from '../data/items';
-import { BAR_SLOTS, SKILLS, SKILL_BY_ID, type BarSlot, type BranchId, type SkillId } from '../data/skills';
+import { BAR_SLOTS, SLOT_KEY, SKILLS, SKILL_BY_ID, type BarSlot, type BranchId, type SkillId } from '../data/skills';
 import { BRANCHES, NODE_BY_ID, PASSIVES, PASSIVE_BY_ID, TIER_LEVELS, resetCost, type NodeId, type PassiveId } from '../data/tree';
 import type { GameScene } from '../game/GameScene';
 import { bossHud } from '../game/boss';
-import { buyPrice, itemStats, salvageValue, type Item, type SortMode } from '../game/items';
+import { buyPrice, canReroll, itemStats, rerollCost, salvageValue, type Item, type SortMode } from '../game/items';
 import { MAX_LEVEL, TOLL_MAX, xpToNext } from '../game/player';
 
 const ICONS: Record<SkillId, string> = {
@@ -99,6 +99,9 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 
 export class Hud {
   private scene!: GameScene;
+  /** The item picked in the merchant's reroll box, by uid, and the stat row just rerolled. */
+  private rerollPick: number | null = null;
+  private rerollFresh = -1;
   private slots: { key: 'LMB' | BarSlot; el: HTMLElement; cd: HTMLElement; num: HTMLElement; wasCooling: boolean }[] = [];
   private treeWasPaused = false;
   private invWasPaused = false;
@@ -147,7 +150,7 @@ export class Hud {
     this.refreshTree();
   }
 
-  /** The skill bar: Thrust on left click, then whatever the player placed on right click and 1 to 4. */
+  /** The skill bar: the basic attack on left click, then whatever the player placed on right click and Q, E, R, F. */
   private buildSkillBar() {
     const bar = $('skills');
     bar.innerHTML = '';
@@ -160,8 +163,8 @@ export class Hud {
       el.className = `slot${s ? '' : ' empty'}`;
       el.innerHTML = (s ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[s.id]}</svg>` : '')
         + '<span class="cd"></span><span class="num"></span>'
-        + (s?.cost ? `<span class="cost">${this.scene.skillCost(s.id)}</span>` : '') + `<span class="key">${key}</span>`;
-      el.addEventListener('mouseenter', (ev) => this.showTooltip(id ? this.skillTooltip(id, key) : this.emptySlotTooltip(key), ev as MouseEvent));
+        + (s?.cost ? `<span class="cost">${this.scene.skillCost(s.id)}</span>` : '') + `<span class="key">${SLOT_KEY[key]}</span>`;
+      el.addEventListener('mouseenter', (ev) => this.showTooltip(id ? this.skillTooltip(id, SLOT_KEY[key]) : this.emptySlotTooltip(SLOT_KEY[key]), ev as MouseEvent));
       el.addEventListener('mousemove', (ev) => this.moveTooltip(ev as MouseEvent));
       el.addEventListener('mouseleave', () => this.hideTooltip());
       bar.appendChild(el);
@@ -389,6 +392,7 @@ export class Hud {
       }));
       back.appendChild(wrap);
     });
+    this.refreshReroll();
     $('buybackEmpty').hidden = this.scene.buyback.length > 0;
     $('buybackCount').textContent = this.scene.buyback.length ? `(${this.scene.buyback.length})` : '';
     this.syncObols();
@@ -418,6 +422,45 @@ export class Hud {
       ['Cooldowns', `−${Math.round(st.cdr * 100)}%`],
     ];
     $('statList').innerHTML = rows.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  }
+
+  /** The merchant's reroll box: every rerollable item worn or carried, and the stats of the one picked. */
+  private refreshReroll() {
+    const p = this.scene.player;
+    const items = [...SLOT_LABELS.map(([slot]) => p.equipped[slot]), ...p.bag].filter((i): i is Item => !!i && canReroll(i));
+    if (this.rerollPick !== null && !items.some((i) => i.uid === this.rerollPick)) this.rerollPick = null;
+    const grid = $('rerollItems');
+    grid.innerHTML = '';
+    for (const item of items) {
+      const cell = this.cell(item, '');
+      cell.classList.toggle('picked', item.uid === this.rerollPick);
+      cell.addEventListener('click', () => { this.rerollPick = item.uid; this.rerollFresh = -1; this.refreshReroll(); });
+      grid.appendChild(cell);
+    }
+    const box = $('rerollStats');
+    const item = items.find((i) => i.uid === this.rerollPick);
+    if (!items.length) { box.innerHTML = '<p class="hint">You have nothing whose stats can be rerolled.</p>'; return; }
+    if (!item) { box.innerHTML = '<p class="hint">Click an item above.</p>'; return; }
+    const cost = rerollCost(item);
+    const worn = Object.values(p.equipped).some((x) => x?.uid === item.uid);
+    box.innerHTML = `<div class="rr-name" style="color:${RARITY[item.rarity].color}">${item.name}</div>`
+      + `<div class="hint">${worn ? 'Equipped' : 'In your bag'} · item level ${item.level}${item.rerolls ? ` · rerolled ${item.rerolls}×` : ''}</div>`
+      + Object.entries(item.implicit).map(([k, v]) => `<div class="rr-row implicit"><span>${STATS[k as StatKey].label(v as number)}</span><span>base</span></div>`).join('');
+    item.affixes.forEach((a, i) => {
+      const row = document.createElement('div');
+      row.className = `rr-row${i === this.rerollFresh ? ' fresh' : ''}`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = `Reroll · ${cost} obols`;
+      btn.disabled = p.obols < cost;
+      btn.classList.toggle('short', p.obols < cost);
+      btn.addEventListener('click', () => {
+        this.rerollFresh = i;
+        if (!this.scene.rerollStat(item.uid, i)) this.rerollFresh = -1;
+      });
+      row.append(Object.assign(document.createElement('span'), { textContent: STATS[a.key].label(a.value) }), btn);
+      box.appendChild(row);
+    });
   }
 
   private cell(item: Item | undefined, emptyLabel: string, showName = false, price?: number, verb = 'buy') {
@@ -466,11 +509,24 @@ export class Hud {
     return item.slots[0];
   }
 
-  /** How equipping the item would change each stat, against what is in that slot now. */
+  /** Display name for a slot. The two ring slots are told apart as left and right. */
+  private slotName(slot: Slot) {
+    if (slot === 'ring1') return 'Left ring';
+    if (slot === 'ring2') return 'Right ring';
+    return SLOT_LABELS.find(([s]) => s === slot)?.[1] ?? slot;
+  }
+
+  /** How equipping the item would change each stat. Rings are compared against both ring slots. */
   private comparison(item: Item) {
-    const slot = this.compareSlot(item);
+    const target = this.compareSlot(item);
+    const both = item.slots.length > 1;
+    return item.slots.map((slot) => this.compareTo(item, slot, both, both && slot === target)).join('');
+  }
+
+  /** One comparison block: the item against whatever is in `slot` now. */
+  private compareTo(item: Item, slot: Slot, named: boolean, replaced: boolean) {
     const cur = this.scene.player.equipped[slot];
-    const slotName = SLOT_LABELS.find(([s]) => s === slot)?.[1] ?? slot;
+    const slotName = this.slotName(slot);
     const a = itemStats(item), b = cur ? itemStats(cur) : {};
     const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])] as StatKey[];
     const rows: string[] = [];
@@ -484,29 +540,38 @@ export class Hud {
     }
     if (cur?.power && cur.unique !== item.unique) rows.push(`<li class="down">Loses the power of ${cur.name}</li>`);
     if (item.power && cur?.unique !== item.unique) rows.push(`<li class="up">Gains this item's power</li>`);
+    const where = named ? `${slotName}: ` : '';
     const head = cur
-      ? `Compared to your <b style="color:${RARITY[cur.rarity].color}">${cur.name}</b>`
+      ? `${where}Compared to your <b style="color:${RARITY[cur.rarity].color}">${cur.name}</b>`
       : `Your ${slotName.toLowerCase()} slot is empty`;
+    const tag = replaced ? ' <span class="cmp-tag">equips here</span>' : '';
     const body = rows.length ? `<ul class="delta">${rows.join('')}</ul>` : '<div class="same">No change in stats</div>';
-    return `<div class="compare"><div class="cmp-head">${head}</div>${body}</div>`;
+    return `<div class="compare"><div class="cmp-head">${head}${tag}</div>${body}</div>`;
   }
 
-  /** An item's tooltip, with the equipped item it would replace shown beside it. */
+  /** An item's tooltip, with the equipped item(s) it would replace shown beside it. Rings show both equipped rings. */
   private showItemTooltip(item: Item, ev: MouseEvent, price?: number, verb = 'buy') {
     const p = this.scene.player;
     const isEquipped = Object.values(p.equipped).some((x) => x?.uid === item.uid);
-    const cur = isEquipped ? undefined : p.equipped[this.compareSlot(item)];
-    this.showTooltip(this.itemTooltip(item, price, verb), ev, cur ? this.equippedCard(cur) : undefined);
+    let side: string | undefined;
+    if (!isEquipped) {
+      const both = item.slots.length > 1;
+      const cards = (both ? item.slots : [this.compareSlot(item)])
+        .map((slot) => { const cur = p.equipped[slot]; return cur ? this.equippedCard(cur, both ? this.slotName(slot) : undefined) : ''; })
+        .filter(Boolean);
+      if (cards.length) side = cards.join('<div class="eq-split"></div>');
+    }
+    this.showTooltip(this.itemTooltip(item, price, verb), ev, side);
   }
 
-  private equippedCard(item: Item) {
+  private equippedCard(item: Item, slotName?: string) {
     const r = RARITY[item.rarity];
     const lines = [
       ...Object.entries(item.implicit).map(([k, v]) => `<li class="implicit">${STATS[k as StatKey].label(v as number)}</li>`),
       ...item.affixes.map((a) => `<li>${STATS[a.key].label(a.value)}</li>`),
     ];
     return `
-      <div class="eq-band">Equipped</div>
+      <div class="eq-band">Equipped${slotName ? ` · ${slotName}` : ''}</div>
       <div class="rarity-band" style="--rc:${r.color}">${r.label}</div>
       <div class="tname" style="color:${r.color}">${item.name}</div>
       <div class="ttype">${item.type} · Item level ${item.level}</div>
@@ -588,7 +653,7 @@ export class Hud {
       const id = key === 'LMB' ? p.basic : p.loadout[key];
       const el = document.createElement('div');
       el.className = `tslot${id ? '' : ' empty'}${key === 'LMB' ? ' locked' : ''}`;
-      el.innerHTML = (id ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg>` : '') + `<span class="key">${key}</span>`;
+      el.innerHTML = (id ? `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg>` : '') + `<span class="key">${SLOT_KEY[key]}</span>`;
       if (key !== 'LMB') {
         el.addEventListener('dragover', (ev) => { ev.preventDefault(); el.classList.add('over'); });
         el.addEventListener('dragleave', () => el.classList.remove('over'));
@@ -599,7 +664,7 @@ export class Hud {
         });
         el.addEventListener('contextmenu', (ev) => { ev.preventDefault(); this.scene.assignSlot(key, null); this.hideTooltip(); });
       }
-      this.tip(el, () => id ? this.skillTooltip(id, key, key === 'LMB' ? 'Left click is your basic attack. Pick another in the Basic row below.' : 'Right-click to clear this slot.') : this.emptySlotTooltip(key));
+      this.tip(el, () => id ? this.skillTooltip(id, SLOT_KEY[key], key === 'LMB' ? 'Left click is your basic attack. Pick another in the Basic row below.' : 'Right-click to clear this slot.') : this.emptySlotTooltip(SLOT_KEY[key]));
       row.appendChild(el);
     }
 

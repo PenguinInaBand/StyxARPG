@@ -36,12 +36,16 @@ export interface Dash {
 }
 
 /**
- * Experience for the next level grows exponentially, 30% per level: 240 at level 1, about 2,500 at level 10 and
- * 27,000 at level 19. Enemy experience grows by the same factor (see enemyXp), so each level takes about the same
- * number of kills: 40 Shades, or about five mixed packs.
+ * Experience for the next level grows exponentially, 30% per level, and enemy experience grows by the same factor
+ * (see enemyXp), so the kills a level takes come down to PACE. Levels 1 to 9 take 20% fewer kills than they used to
+ * (about 32 Shades) and levels 10 to 19 take 18% more (about 47), so the climb to level 20 takes the same number of
+ * kills overall as it always has: 19 levels' worth at the old 40 Shades a level.
  */
 export const XP_PER_LEVEL_BASE = 240;
-export const xpToNext = (level: number) => Math.round(XP_PER_LEVEL_BASE * levelGrowth(level));
+export const XP_PACE_EARLY = 0.8;
+export const XP_PACE_LATE = 1.18;
+const pace = (level: number) => (level < 10 ? XP_PACE_EARLY : XP_PACE_LATE);
+export const xpToNext = (level: number) => Math.round(XP_PER_LEVEL_BASE * levelGrowth(level) * pace(level));
 /** Obol of the Ferryman: toll coins it holds at most. */
 export const TOLL_MAX = 5;
 

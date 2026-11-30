@@ -23,7 +23,7 @@ Press **K** to open your class's tree. The game pauses while it's open.
 - Each active skill has up to 5 ranks. At rank 2 you pick **one of two upgrades** that changes how it works.
 - **Basic attacks** sit in their own row above tier I, one per branch. They cost no Valor or other resource, and they build it as they hit. Pick **one** for left click; it starts at rank 1 for free. Switching to another is free too: the ranks and upgrade you put into the old one come back as points. Basic attacks can't go on the skill bar.
 - Every class has at least one **mobility skill** (marked with an arrow on its icon): the Hoplite's Pole Vault, Phalanx Charge, Leap of Ares and Skewer; the Oracle's Sunstep; the Psychopomp's River Glide; and the Huntress's Vault and Night Hunt.
-- Drag any other learned skill onto right click or 1 to 4.
+- Drag any other learned skill onto right click or Q, E, R, F.
 
 | Class | Basic attacks | New tier I skill |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ Skills, passives and keystones live in `src/data/skills.ts` and `src/data/tree.t
 
 ## Enemies and elites
 
-Enemies spawn at your level, and each level takes about the same number of kills.
+Enemies spawn at your level. Levels 1 to 9 take about 32 Shades' worth of kills each and levels 10 to 19 about 47, so the climb to level 20 takes as long as it always has, front-loaded with faster early levels.
 
 About one pack in five brings an **elite**: its toughest member, larger, with a glowing aura, a gold health bar and a name that lists its modifiers. It has 3.5 times the health and hits harder. Elites get one modifier, and a second from level 8.
 
@@ -110,13 +110,17 @@ Then open the address it prints, usually http://localhost:5173.
 | Left click | Move, or attack the enemy you click with your basic attack. Hold it to keep moving toward the cursor while auto-attacking anything in reach. |
 | W A S D | Move with the keyboard |
 | Shift + left click | Basic attack in place |
-| Right click, 1, 2, 3, 4 | The skills you place on your bar in the skill tree |
+| Right click, Q, E, R, F | The skills you place on your bar in the skill tree |
 | K | Skill tree |
 | Space | Dodge roll |
-| Q | Drink a healing draught |
-| E | Call the ferryman, standing at Charon's Landing |
-| I | Inventory and the merchant. Double-click to equip, unequip or buy; right-click to salvage. The merchant keeps your last 8 salvaged items to buy back (open **Buy back** under the merchant's stock), and each level up earns a free restock. Tick **Auto-salvage** under the bag to turn common or blessed items into obols as you pick them up. |
+| G | Drink a healing draught |
+| E | At Charon's Landing, with the ferry waiting, calls the ferryman instead of casting |
+| I | Inventory and the merchant. Double-click to equip, unequip or buy; right-click to salvage. The merchant keeps your last 8 salvaged items to buy back (open **Buy back** under the merchant's stock), and each level up earns a free restock. Tick **Auto-salvage** under the bag to turn common or blessed items into obols as you pick them up. Under **Reroll a stat** the merchant rerolls one stat of an item you carry or wear for obols (uniques excepted); each reroll of the same item costs half again as much. |
 | P or Esc | Pause |
+
+## Loot on the ground
+
+Obols fly to you from five times the old pickup distance. Draughts left on the ground blink for their last five seconds and vanish after 30.
 
 ## Saving
 
