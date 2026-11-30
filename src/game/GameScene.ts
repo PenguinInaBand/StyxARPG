@@ -295,9 +295,10 @@ export class GameScene extends Phaser.Scene {
     this.input.mouse?.disableContextMenu();
     const kb = this.input.keyboard!;
     this.keys = kb.addKeys('W,A,S,D,SHIFT') as Record<string, Phaser.Input.Keyboard.Key>;
-    // Skills sit around WASD: Q, E, R, F. At Charon's Landing, with the ferry waiting, E calls the ferryman instead.
+    // Skills sit around WASD: Q, E, R, F. T calls the ferryman at Charon's Landing.
     kb.on('keydown-Q', () => this.castSlot('1'));
-    kb.on('keydown-E', () => { if (!callFerryman(this)) this.castSlot('2'); });
+    kb.on('keydown-E', () => this.castSlot('2'));
+    kb.on('keydown-T', () => callFerryman(this));
     kb.on('keydown-R', () => this.castSlot('3'));
     kb.on('keydown-F', () => this.castSlot('4'));
     kb.on('keydown-SPACE', () => this.dodge());
