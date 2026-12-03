@@ -2,6 +2,7 @@ import { RARITY, STATS, type Slot, type StatKey } from '../data/items';
 import { BAR_SLOTS, SLOT_KEY, SKILLS, SKILL_BY_ID, type BarSlot, type BranchId, type SkillId } from '../data/skills';
 import { BRANCHES, NODE_BY_ID, PASSIVES, PASSIVE_BY_ID, TIER_LEVELS, refundCost, resetCost, type NodeId, type PassiveId } from '../data/tree';
 import type { GameScene } from '../game/GameScene';
+import { ARCHETYPE_BY_ID, ASCEND_LEVEL, CAPSTONE_LEVEL, archetypesFor, switchCost, type ArchetypeDef } from '../data/ascensions';
 import { bossHud } from '../game/boss';
 import { buyPrice, canReroll, itemStats, rerollCost, salvageValue, statRange, type Item, type SortMode } from '../game/items';
 import { MAX_LEVEL, TOLL_MAX, xpToNext } from '../game/player';
@@ -66,6 +67,14 @@ const ICONS: Record<SkillId, string> = {
   barbedShot: '<path d="M4 20 L19 5" stroke="#c89344" stroke-width="1.8" stroke-linecap="round"/><path d="M19 5 L14.5 6 L18 9.5Z" fill="#f0d189"/><path d="M12 12 L10 9 M14 10 L12 7 M10 14 L8 11" stroke="#f0d189" stroke-width="1.3" stroke-linecap="round"/><circle cx="17" cy="17" r="1.4" fill="#b2442a"/><circle cx="20" cy="20" r="1" fill="#b2442a"/>',
   moonKnives: '<g fill="#d8e2ec"><path d="M12 2 L13.5 11 L12 13 L10.5 11Z"/><path d="M4 5 L8.5 12.5 L8 15 L6.5 12.5Z"/><path d="M20 5 L17.5 12.5 L16 15 L15.5 12.5Z"/></g><path d="M12 13 V19 M8 15 L6 20 M16 15 L18 20" stroke="#8b9bc2" stroke-width="1.6" stroke-linecap="round"/>',
   aimedShot: '<circle cx="12" cy="12" r="8" fill="none" stroke="#f4e3c0" stroke-width="1.4"/><circle cx="12" cy="12" r="1.6" fill="#e07a55"/><path d="M2 12 H7 M17 12 H22 M12 2 V7 M12 17 V22" stroke="#f4e3c0" stroke-width="1.6" stroke-linecap="round"/>',
+  achillesCharge: '<path d="M3 21 L17 7" stroke="#d6a24e" stroke-width="2" stroke-linecap="round"/><path d="M17 7 L21 3 L19.5 9Z" fill="#f4e3c0"/><path d="M4 12 H10 M6 16 H11 M3 8 H8" stroke="#ff8a6a" stroke-width="1.5" stroke-linecap="round"/>',
+  formPhalanx: '<g fill="#2b3a5a" stroke="#bfd4ff" stroke-width="1.3"><circle cx="5.5" cy="14" r="4"/><circle cx="12" cy="14" r="4"/><circle cx="18.5" cy="14" r="4"/></g><path d="M5.5 2 V9 M12 2 V9 M18.5 2 V9" stroke="#e6eeff" stroke-width="1.4" stroke-linecap="round"/>',
+  pythonCoil: '<path d="M12 12 m0 0 a2 2 0 1 1 2 2 a4 4 0 1 1 -4 -4 a6 6 0 1 1 6 6 a8 8 0 0 1 -8 -8" fill="none" stroke="#9fd36a" stroke-width="2" stroke-linecap="round"/><circle cx="4" cy="12" r="1.8" fill="#ff9a4a"/>',
+  oakDodona: '<path d="M11 22 V14 M13 22 V14" stroke="#7a5230" stroke-width="2"/><g fill="#6d8a4a"><circle cx="12" cy="9" r="5"/><circle cx="7" cy="11" r="3.5"/><circle cx="17" cy="11" r="3.5"/></g><path d="M14 1 L10.5 7 H13 L11 12" fill="none" stroke="#e6f3ff" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>',
+  gentleDeath: '<path d="M6 22 L15 4" stroke="#a99282" stroke-width="2" stroke-linecap="round"/><path d="M15 4 Q22 4 22 11 Q19 7 13 8" fill="#d8d2c4" stroke="#f4efe2" stroke-width="1"/>',
+  crossroads: '<path d="M12 22 V12 M12 12 L5 5 M12 12 L19 5" stroke="#7a5230" stroke-width="2" stroke-linecap="round"/><g fill="#ff9a4a"><circle cx="5" cy="4.5" r="2.2"/><circle cx="19" cy="4.5" r="2.2"/><circle cx="12" cy="11" r="2.2"/></g><g fill="#fff0b0"><circle cx="5" cy="4.5" r=".9"/><circle cx="19" cy="4.5" r=".9"/><circle cx="12" cy="11" r=".9"/></g>',
+  penthesileaCharge: '<path d="M3 21 L20 4" stroke="#c89344" stroke-width="1.8" stroke-linecap="round"/><path d="M20 4 L15.5 5 L19 8.5Z" fill="#f0d189"/><path d="M5 4 Q14 8 18 19" fill="none" stroke="#8b9bc2" stroke-width="1.8" stroke-linecap="round"/><path d="M5 4 L18 19" stroke="#d8e2ec" stroke-width=".8"/>',
+  moonfall: '<path d="M15 2 A7 7 0 1 0 21 11 A5.5 5.5 0 1 1 15 2Z" fill="#e6eeff"/><path d="M8 13 V21" stroke="#e6eeff" stroke-width="3" stroke-linecap="round" opacity=".6"/><ellipse cx="8" cy="21" rx="5" ry="1.6" fill="none" stroke="#e6eeff" stroke-width="1.2"/>',
   bloodlust: '<path d="M12 2.5 C16 8.5 18.5 11.5 18.5 15 A6.5 6.5 0 0 1 5.5 15 C5.5 11.5 8 8.5 12 2.5Z" fill="#b2442a" stroke="#f0a58c" stroke-width="1.4"/><path d="M9 15.5 A3 3 0 0 0 12 18.5" fill="none" stroke="#ffd9cc" stroke-width="1.4" stroke-linecap="round"/>',
 };
 
@@ -83,6 +92,14 @@ const BRANCH_GLYPH: Record<BranchId, string> = {
   Bow: '<path d="M7 2.5 Q19 12 7 21.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 2.5 V21.5" stroke="currentColor" stroke-width="1"/><path d="M4 12 H21 M18 9.5 L21 12 L18 14.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>',
   Snares: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4 V8.5 M12 15.5 V20 M4 12 H8.5 M15.5 12 H20"/></g>',
   Night: '<path d="M15 2.5 A9.5 9.5 0 1 0 21.5 16 A7.5 7.5 0 1 1 15 2.5Z" fill="currentColor"/>',
+  Myrmidon: '<path d="M4 20 L18 6 M18 6 L21 3 L20 8Z M14 4 L20 10" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M3 9 H9 M5 13 H10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  Strategos: '<path d="M4 4 C8 2 16 2 20 4 V9 H4Z" fill="currentColor"/><path d="M12 2 V0.5 M7 9 V17 Q12 21 17 17 V9" fill="none" stroke="currentColor" stroke-width="2"/>',
+  'Pythia of Delphi': '<path d="M6 20 Q4 14 10 13 Q16 12 14 7 Q12 3 7 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="7" cy="5" r="2.2" fill="currentColor"/><path d="M3 21 H21" stroke="currentColor" stroke-width="1.8"/>',
+  'Voice of Dodona': '<path d="M11 22 V14 M13 22 V14" stroke="currentColor" stroke-width="2"/><g fill="currentColor"><circle cx="12" cy="9" r="5.5"/><circle cx="6.5" cy="11.5" r="3.8"/><circle cx="17.5" cy="11.5" r="3.8"/></g>',
+  'Reaper of Thanatos': '<path d="M6 22 L15 4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M15 4 Q22 4 22 12 Q19 7 12 8Z" fill="currentColor"/>',
+  'Torchbearer of Hecate': '<path d="M12 22 V12 M12 12 L5 5 M12 12 L19 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><g fill="currentColor"><circle cx="5" cy="4" r="2.6"/><circle cx="19" cy="4" r="2.6"/><circle cx="12" cy="10" r="2.6"/></g>',
+  Amazon: '<path d="M12 3 V21 M12 3 L8 8 Q4 6 4 3 Q8 2 12 3 Q16 2 20 3 Q20 6 16 8Z" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+  'Moon-Sworn of Selene': '<path d="M14 2.5 A8.5 8.5 0 1 0 21.5 13 A6.5 6.5 0 1 1 14 2.5Z" fill="currentColor"/><circle cx="18" cy="5" r="1.3" fill="currentColor"/><circle cx="21" cy="9" r=".9" fill="currentColor"/>',
 };
 const KEYSTONE_GLYPH = '<path d="M12 2.5 L14.6 9 L21.5 9.3 L16.1 13.6 L18 20.5 L12 16.6 L6 20.5 L7.9 13.6 L2.5 9.3 L9.4 9Z" fill="currentColor"/>';
 const ROMAN = ['I', 'II', 'III', 'IV'];
@@ -611,7 +628,7 @@ export class Hud {
     const p = this.scene.player;
     const s = SKILL_BY_ID[id];
     const rank = p.rank(id);
-    const place = s.basic ? `${s.branch} · basic attack · free` : `${s.branch} · tier ${ROMAN[s.tier - 1]}`;
+    const place = s.basic ? `${s.branch} · basic attack · free` : s.asc ? `${s.branch} · ascension` : `${s.branch} · tier ${ROMAN[s.tier - 1]}`;
     const meta = [s.mobility ? 'Mobility' : null, s.cost ? `${this.scene.skillCost(s.id)} ${p.info.resource}` : null, s.cooldown >= 2 ? `${this.scene.cooldownTotal(s.id).toFixed(1).replace(/\.0$/, '')}s cooldown` : null, place].filter(Boolean).join(' · ');
     const chosen = p.upgrade(id);
     const ups = s.upgrades.map((u, i) => {
@@ -634,7 +651,7 @@ export class Hud {
     const d = PASSIVE_BY_ID[id];
     const rank = p.rank(id);
     const next = rank > 0 && rank < d.maxRank ? `<p class="next">Next rank: ${d.text(rank + 1)}</p>` : '';
-    return `<div class="tname">${d.name}</div><div class="ttype">${d.keystone ? 'Keystone' : 'Passive'} · ${d.branch} · tier ${ROMAN[d.tier - 1]}</div>
+    return `<div class="tname">${d.name}</div><div class="ttype">${d.asc ? `${d.keystone ? 'Capstone' : 'Passive'} · ${d.branch} · ascension` : `${d.keystone ? 'Keystone' : 'Passive'} · ${d.branch} · tier ${ROMAN[d.tier - 1]}`}</div>
       <div class="rankline">Rank ${rank} / ${d.maxRank}</div><div class="div"></div><p>${d.text(Math.max(1, rank))}</p>${next}
       ${hint ? `<div class="hint">${hint}</div>` : ''}`;
   }
@@ -671,7 +688,7 @@ export class Hud {
     const cost = resetCost(p.level);
     const reset = $('treeReset') as HTMLButtonElement;
     reset.textContent = cost ? `Reset tree · ${cost} obols` : 'Reset tree · free';
-    reset.disabled = p.pointsSpent <= 0 || p.obols < cost;
+    reset.disabled = p.pointsSpent + p.ascPointsSpent <= 0 || p.obols < cost;
 
     // Loadout row inside the tree, where learned skills are dropped.
     const row = $('treeBar');
@@ -754,6 +771,85 @@ export class Hud {
         cell.append(left, right);
         grid.appendChild(cell);
       }
+    }
+    this.renderAscension();
+  }
+
+  /** The archetype chooser under the tree, and the chosen archetype's branch. */
+  private renderAscension() {
+    const p = this.scene.player;
+    const box = $('treeAsc');
+    box.innerHTML = '';
+    const pair = archetypesFor(p.cls);
+    const chosen = p.ascension ? ARCHETYPE_BY_ID[p.ascension] : null;
+    const head = document.createElement('div');
+    head.className = 'aschead';
+    head.innerHTML = chosen
+      ? `<h3>Ascension · ${chosen.name}</h3><span><b>${p.ascPointsFree}</b> Ascension point${p.ascPointsFree === 1 ? '' : 's'} to spend · ${p.ascPointsSpent} spent · 1 more each level to ${MAX_LEVEL} · capstone at level ${CAPSTONE_LEVEL}</span>`
+      : p.canAscend()
+        ? `<h3>Ascension</h3><span>Choose one archetype. It opens its own branch, with 1 Ascension point a level from ${ASCEND_LEVEL}.</span>`
+        : `<h3>Ascension</h3><span>Opens at level ${ASCEND_LEVEL}. You'll choose one of these two archetypes.</span>`;
+    box.appendChild(head);
+
+    const card = (a: ArchetypeDef, mode: 'choose' | 'locked' | 'chosen' | 'switch') => {
+      const el = document.createElement('div');
+      el.className = `asccard${mode === 'locked' ? ' locked' : ''}${mode === 'chosen' ? ' chosen' : ''}`;
+      const sig = SKILL_BY_ID[a.signature];
+      el.innerHTML = `<span class="bglyph"><svg viewBox="0 0 24 24">${BRANCH_GLYPH[a.name]}</svg></span>`
+        + `<div><h4>${a.name}<small>${a.patron}</small></h4>`
+        + (mode === 'switch' ? '' : `<p>${a.blurb}</p><p><b>${a.gift.name}</b> (free): ${a.gift.text}</p><p><b>${sig.name}</b>: ${sig.text(1)}</p>`)
+        + '</div>';
+      if (mode === 'choose' || mode === 'switch') {
+        const cost = mode === 'switch' ? switchCost(p.level) : 0;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = cost ? `Switch to ${a.name} · ${cost} obols` : `Ascend as ${a.name}`;
+        btn.disabled = p.obols < cost;
+        btn.title = cost ? 'Switching gives back every Ascension point spent in your current archetype.' : 'Your first choice is free. Switching later costs obols.';
+        btn.addEventListener('click', () => { this.scene.ascend(a.id); this.hideTooltip(); });
+        el.appendChild(btn);
+      }
+      return el;
+    };
+
+    if (!chosen) {
+      const row = document.createElement('div');
+      row.className = 'ascpair';
+      for (const a of pair) row.appendChild(card(a, p.canAscend() ? 'choose' : 'locked'));
+      box.appendChild(row);
+      return;
+    }
+
+    box.appendChild(card(chosen, 'chosen'));
+    const branch = document.createElement('div');
+    branch.className = 'ascbranch';
+    const left = document.createElement('div');
+    left.className = 'acol';
+    left.appendChild(this.activeNode(chosen.signature));
+    const chips = document.createElement('div');
+    chips.className = 'chips';
+    SKILL_BY_ID[chosen.signature].upgrades.forEach((u, i) => chips.appendChild(this.upgradeChip(chosen.signature, i as 0 | 1, u.name)));
+    left.appendChild(chips);
+    branch.appendChild(left);
+    for (const ids of [chosen.passives.slice(0, 2), chosen.passives.slice(2)]) {
+      const col = document.createElement('div');
+      col.className = 'pcol';
+      for (const id of ids) col.appendChild(this.passiveNode(id));
+      branch.appendChild(col);
+    }
+    const cap = document.createElement('div');
+    cap.className = `pcol${p.level < CAPSTONE_LEVEL ? ' locked' : ''}`;
+    cap.innerHTML = `<span class="lbl">Capstone · level ${CAPSTONE_LEVEL}</span>`;
+    cap.appendChild(this.passiveNode(chosen.capstone));
+    branch.appendChild(cap);
+    box.appendChild(branch);
+
+    const other = pair.find((a) => a.id !== chosen.id);
+    if (other) {
+      const sw = document.createElement('div');
+      sw.className = 'ascswitch';
+      sw.appendChild(card(other, 'switch'));
+      box.appendChild(sw);
     }
   }
 

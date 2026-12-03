@@ -2,6 +2,7 @@ import type { Slot } from '../data/items';
 import type { ClassId } from '../data/classes';
 import type { BarSlot, SkillId } from '../data/skills';
 import type { NodeId } from '../data/tree';
+import type { ArchetypeId } from '../data/ascensions';
 import type { Item } from './items';
 
 // Progress is saved in this browser's localStorage. It survives closing the tab,
@@ -26,7 +27,7 @@ export interface SaveData {
   bosses?: { charon?: number };
   /** Missing in saves made before the skill tree. */
   /** basic is missing in saves from before basic attacks, which keep the class's original left-click skill. */
-  tree?: { ranks: Partial<Record<NodeId, number>>; upgrades: Partial<Record<SkillId, 0 | 1>>; loadout: Record<BarSlot, SkillId | null>; basic?: SkillId };
+  tree?: { ranks: Partial<Record<NodeId, number>>; upgrades: Partial<Record<SkillId, 0 | 1>>; loadout: Record<BarSlot, SkillId | null>; basic?: SkillId; ascension?: ArchetypeId | null };
 }
 
 export function loadSave(cls: ClassId): SaveData | null {
