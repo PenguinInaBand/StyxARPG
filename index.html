@@ -112,6 +112,13 @@
         </div>
         <div id="pauseClassPick" class="classpick" role="radiogroup" aria-label="Switch hero" hidden></div>
         <p id="pauseClassHint" class="hint" hidden>Each hero keeps their own save. Your current hero is saved before you switch.</p>
+        <fieldset class="soundset">
+          <legend>Sound</legend>
+          <label for="vol-master">Master</label><input id="vol-master" type="range" min="0" max="100" step="1"><output id="vol-master-val"></output>
+          <label for="vol-music">Music</label><input id="vol-music" type="range" min="0" max="100" step="1"><output id="vol-music-val"></output>
+          <label for="vol-sfx">Effects</label><input id="vol-sfx" type="range" min="0" max="100" step="1"><output id="vol-sfx-val"></output>
+          <label class="mute"><input id="vol-mute" type="checkbox"> Mute all <kbd>M</kbd></label>
+        </fieldset>
       </div>
     </div>
 
@@ -142,7 +149,8 @@
           <div><kbd>G</kbd><span>Drink a healing draught</span></div>
           <div><kbd>I</kbd><span>Inventory and the merchant</span></div>
           <div><kbd>T</kbd><span>Call the ferryman, at Charon's Landing on the riverbank</span></div>
-          <div><span class="keys"><kbd>P</kbd> <kbd>Esc</kbd></span><span>Pause</span></div>
+          <div><span class="keys"><kbd>P</kbd> <kbd>Esc</kbd></span><span>Pause, and sound settings</span></div>
+          <div><kbd>M</kbd><span>Mute or unmute the sound</span></div>
         </div>
         <p class="note">Verdigris green always means danger. Gold always means loot.</p>
         <div class="startrow">

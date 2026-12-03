@@ -5,6 +5,7 @@ import { Hud } from './ui/hud';
 import { loadSave } from './game/save';
 import { CLASSES, CLASS_IDS, currentClass, setCurrentClass, type ClassId } from './data/classes';
 import { currentLog, downloadLog, initLogger, log, previousCrash } from './logger';
+import { bindSoundSettings, sound } from './game/audio';
 
 initLogger();
 
@@ -42,6 +43,7 @@ if (crashed) {
 }
 
 const hud = new Hud();
+bindSoundSettings((muted) => hud.toast(muted ? 'Sound off. Press M to turn it back on.' : 'Sound on'));
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -151,6 +153,6 @@ if (autostart) {
 }
 
 // Handy for debugging in the browser console during development.
-if (import.meta.env.DEV) (window as unknown as { styx: Phaser.Game }).styx = game;
+if (import.meta.env.DEV) Object.assign(window, { styx: game, styxSound: sound });
 
 document.getElementById('logBtn')!.addEventListener('click', () => downloadLog(currentLog()));

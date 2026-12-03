@@ -2,7 +2,7 @@
 
 A top-down action RPG set on the shores of the river Styx, styled like a Renaissance painting. It runs in the browser.
 
-This is the **playable core**: four classes (the Hoplite, the Oracle, the Psychopomp and the Huntress), each with a full skill tree, three enemy types plus elites, the Charon boss fight, loot with random stats, unique items, an inventory and a merchant. The design doc covers the full plan.
+This is the **playable core**: four classes (the Hoplite, the Oracle, the Psychopomp and the Huntress), each with a full skill tree, six enemy types plus elites, the Charon boss fight, loot with random stats, unique items, an inventory and a merchant. The design doc covers the full plan.
 
 ## Classes
 
@@ -61,6 +61,17 @@ Archetypes live in `src/data/ascensions.ts`, and what they do in play in `src/ga
 ## Enemies and elites
 
 Enemies spawn at your level. Levels 1 to 9 take about 32 Shades' worth of kills each and levels 10 to 19 about 47, so the climb to level 20 takes as long as it always has, front-loaded with faster early levels.
+
+| Enemy | Appears from | What it does |
+| --- | --- | --- |
+| Shade | Level 1 | Small and quick. Comes in swarms. |
+| Bone Hoplite | Level 1 | Slow, with a shield that blocks most damage from the front. |
+| Lampad | Level 1 | Keeps its distance and throws soulfire. |
+| Harpy | Level 2 | Circles you, then dives straight through. Its lane lights up before it locks: step out of it. |
+| Bronze Bull | Level 4 | Heavy and slow. Paws the ground, then charges down a lane for big damage. If it runs into a column or a Bronze Wall it's dazed for a couple of seconds. Gores up close. |
+| Ker | Level 6 | A death spirit that stays back and lays curse rings under you that burst a second later. Get close and she blinks away to a new angle. |
+
+Newer enemies only join packs once you reach their level, so the first levels stay gentle. Enemies and packs are in `src/data/enemies.ts`; the Harpy's, Bull's and Ker's moves are in `src/game/foes.ts`.
 
 About one pack in five brings an **elite**: its toughest member, larger, with a glowing aura, a gold health bar and a name that lists its modifiers. It has 3.5 times the health and hits harder. Elites get one modifier, and a second from level 8.
 
@@ -137,7 +148,19 @@ Then open the address it prints, usually http://localhost:5173.
 | G | Drink a healing draught |
 | T | Call the ferryman, standing at Charon's Landing |
 | I | Inventory and the merchant. Double-click to equip, unequip or buy; right-click to salvage. The merchant keeps your last 8 salvaged items to buy back (open **Buy back** under the merchant's stock), and each level up earns a free restock. Tick **Auto-salvage** under the bag to turn common or blessed items into obols as you pick them up. Under **Reroll a stat** the merchant rerolls one stat of an item you carry or wear for obols (uniques excepted); each reroll of the same item costs half again as much. |
-| P or Esc | Pause |
+| P or Esc | Pause, with the sound settings |
+| M | Mute or unmute the sound |
+
+## Sound and music
+
+Every sound is made in the browser with the Web Audio API, so there are no audio files to load or license. It starts with your first click or key press (browsers require one).
+
+- **Music:** the river Styx (slow, breathing water), a low drone in D Phrygian, and a lyre that wanders the scale. When you call Charon the lyre falls silent and a drum takes over, quickening with each phase, with a dissonant drone from phase 2 and the ferry bell every few bars. It returns to the river when the fight ends.
+- **Charon:** three bell tolls when he lands, a bell and rumble at each phase, a rising whine as every attack winds up (the sound of the verdigris telegraph), and a sound for each attack: the oar sweep, the slam burst, the river surge, the glide and the toll of souls.
+- **Combat:** hits and critical hits, kills, elite kills, blocks, taking damage, dodge rolls, enemy swings and Lampad fire. Each skill branch has its own casting sound (a clang for Phalanx, crackling lightning for Storm, a ghostly wail for Shades, a bowstring for Bow, and so on), and mobility skills add a rush of air. Sounds are panned and softened by distance from the hero.
+- **Loot and the rest:** drops chime by rarity (a unique gets a choir and a bell), coins clink, and draughts, equipping, buying, salvaging, rerolling, learning skills, levelling up, falling and rising again all have their own sound.
+
+Pause (**P** or **Esc**) for **Master**, **Music** and **Effects** volume sliders and **Mute all**, or press **M** to mute from anywhere. The music softens while the game is paused, and settings are saved in your browser. It all lives in `src/game/audio.ts`.
 
 ## Loot on the ground
 
@@ -166,5 +189,6 @@ The workflow in `.github/workflows/deploy.yml` builds and publishes the game eve
 | `src/game/player.ts` | The hero's stats and gear. |
 | `src/game/items.ts` | Random item generation. |
 | `src/game/uniques.ts` | The powers of most unique items. |
+| `src/game/audio.ts` | Sound effects and music, synthesised with the Web Audio API, and the volume settings. |
 | `src/game/textures.ts` | Floor, lighting, grain and small effects drawn in code. |
 | `src/ui/hud.ts`, `src/style.css` | The HTML interface over the game. |

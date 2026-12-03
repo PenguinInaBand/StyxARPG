@@ -378,3 +378,11 @@ body.show-ranges .range { display: inline; }
 .ascswitch { margin-top: 10px; }
 .ascswitch .asccard { grid-template-columns: 40px 1fr auto; align-items: center; }
 .ascswitch .asccard .bglyph { grid-row: auto; }
+/* Sound settings in the pause menu. */
+.soundset { border: 1px solid #4a3820; padding: 10px 14px 12px; margin: 0; display: grid; grid-template-columns: auto 1fr 3.2em; gap: 8px 12px; align-items: center; }
+.soundset legend { font-family: var(--display); font-size: 18px; color: #f0dcae; padding: 0 6px; }
+.soundset label { color: var(--marble-dim); font-size: 14px; }
+.soundset input[type=range] { width: 100%; accent-color: var(--gold); }
+.soundset output { font-size: 13px; color: var(--marble-dim); text-align: right; font-variant-numeric: tabular-nums; }
+.soundset .mute { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.soundset .mute input { accent-color: var(--gold); }
