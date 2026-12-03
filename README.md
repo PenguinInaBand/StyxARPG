@@ -2,7 +2,7 @@
 
 A top-down action RPG set on the shores of the river Styx, styled like a Renaissance painting. It runs in the browser.
 
-This is the **playable core**: four classes (the Hoplite, the Oracle, the Psychopomp and the Huntress), each with a full skill tree, three enemy types plus elites, the Charon boss fight, loot with random stats, unique items, an inventory and a merchant. The design doc covers the full plan.
+This is the **playable core**: four classes (the Hoplite, the Oracle, the Psychopomp and the Huntress), each with a full skill tree, six enemy types plus elites, the Charon boss fight, loot with random stats, unique items, an inventory and a merchant. The design doc covers the full plan.
 
 ## Classes
 
@@ -40,6 +40,17 @@ Skills, passives and keystones live in `src/data/skills.ts` and `src/data/tree.t
 ## Enemies and elites
 
 Enemies spawn at your level. Levels 1 to 9 take about 32 Shades' worth of kills each and levels 10 to 19 about 47, so the climb to level 20 takes as long as it always has, front-loaded with faster early levels.
+
+| Enemy | Appears from | What it does |
+| --- | --- | --- |
+| Shade | Level 1 | Small and quick. Comes in swarms. |
+| Bone Hoplite | Level 1 | Slow, with a shield that blocks most damage from the front. |
+| Lampad | Level 1 | Keeps its distance and throws soulfire. |
+| Harpy | Level 2 | Circles you, then dives straight through. Its lane lights up before it locks: step out of it. |
+| Bronze Bull | Level 4 | Heavy and slow. Paws the ground, then charges down a lane for big damage. If it runs into a column or a Bronze Wall it's dazed for a couple of seconds. Gores up close. |
+| Ker | Level 6 | A death spirit that stays back and lays curse rings under you that burst a second later. Get close and she blinks away to a new angle. |
+
+Newer enemies only join packs once you reach their level, so the first levels stay gentle. Enemies and packs are in `src/data/enemies.ts`; the Harpy's, Bull's and Ker's moves are in `src/game/foes.ts`.
 
 About one pack in five brings an **elite**: its toughest member, larger, with a glowing aura, a gold health bar and a name that lists its modifiers. It has 3.5 times the health and hits harder. Elites get one modifier, and a second from level 8.
 
