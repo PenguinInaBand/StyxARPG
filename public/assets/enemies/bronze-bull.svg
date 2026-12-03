@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 80 80">
+<!-- Enemy template: 80 x 80 units, centred on the origin, facing up. Bronze Bull (Khalkotauros): horns at the front, head lowered to charge. -->
+<defs><radialGradient id="bronze" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#e3b871"/><stop offset=".45" stop-color="#a8743a"/><stop offset="1" stop-color="#4a2e15"/></radialGradient><radialGradient id="tarnish" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#b9d3b4"/><stop offset=".4" stop-color="#5f8a6c"/><stop offset="1" stop-color="#1f3528"/></radialGradient><linearGradient id="horn" x1="0" x2="1"><stop offset="0" stop-color="#f2e8d2"/><stop offset="1" stop-color="#8f7d5e"/></linearGradient><radialGradient id="ember"><stop offset="0" stop-color="#ffe3a8"/><stop offset=".5" stop-color="#ff9a3c" stop-opacity=".6"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/></radialGradient></defs>
+<g fill="#5a3a1c"><rect x="-21" y="-10" width="7" height="12" rx="3"/><rect x="14" y="-10" width="7" height="12" rx="3"/><rect x="-18" y="14" width="6.5" height="12" rx="3"/><rect x="11.5" y="14" width="6.5" height="12" rx="3"/></g>
+<path d="M0 26 Q2 33 -1 38" fill="none" stroke="#6b4422" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M-18 -12 Q-22 4 -14 22 Q0 30 14 22 Q22 4 18 -12 Q0 -20 -18 -12Z" fill="url(#bronze)"/>
+<path d="M-15 -11 Q0 -17 15 -11 Q10 -2 0 -1 Q-10 -2 -15 -11Z" fill="#c99654" opacity=".55"/>
+<g fill="none" stroke="#4a2e15" stroke-width="1" opacity=".5"><path d="M-12 6 Q0 10 12 6"/><path d="M0 -1 V24"/></g>
+<g fill="url(#tarnish)" opacity=".75"><ellipse cx="-9" cy="14" rx="4" ry="2.5"/><ellipse cx="10" cy="2" rx="3" ry="2"/></g>
+<path d="M-8 -14 Q-9 -27 0 -29 Q9 -27 8 -14 Q0 -11 -8 -14Z" fill="url(#bronze)"/>
+<path d="M-7 -21 Q-20 -20 -26 -33 Q-22 -26 -12 -25Z" fill="url(#horn)"/>
+<path d="M7 -21 Q20 -20 26 -33 Q22 -26 12 -25Z" fill="url(#horn)"/>
+<circle cx="-3" cy="-29" r="3" fill="url(#ember)"/><circle cx="3" cy="-29" r="3" fill="url(#ember)"/>
+<circle cx="-4.5" cy="-20" r="1.5" fill="#ffcf7a"/><circle cx="4.5" cy="-20" r="1.5" fill="#ffcf7a"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 80 80">
+<!-- Enemy template: 80 x 80 units, centred on the origin, facing up. Ker: a death spirit in a ragged cinnabar shroud, claws reaching forward. -->
+<defs><radialGradient id="soul"><stop offset="0" stop-color="#c8f2e2" stop-opacity=".55"/><stop offset=".4" stop-color="#7cc4ae" stop-opacity=".25"/><stop offset="1" stop-color="#7cc4ae" stop-opacity="0"/></radialGradient><radialGradient id="shroud" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#9a3a28"/><stop offset=".55" stop-color="#5a1c14"/><stop offset="1" stop-color="#1d0907"/></radialGradient><radialGradient id="skin" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#e6ddcc"/><stop offset="1" stop-color="#8a8070"/></radialGradient></defs>
+<circle r="32" fill="url(#soul)"/>
+<path d="M-24 -4 Q-30 10 -22 16 L-18 10 L-16 20 L-10 14 L-6 24 L0 16 L6 24 L10 14 L16 20 L18 10 L22 16 Q30 10 24 -4 Q12 -12 0 -10 Q-12 -12 -24 -4Z" fill="url(#shroud)"/>
+<g fill="none" stroke="#d9a090" stroke-width=".9" opacity=".35"><path d="M-14 -4 Q-16 6 -12 14"/><path d="M14 -4 Q16 6 12 14"/></g>
+<path d="M-9 -8 L-12 -22 M9 -8 L12 -22" stroke="#cfc6b6" stroke-width="2.4" stroke-linecap="round"/>
+<g stroke="#e8e2c8" stroke-width="1.1" stroke-linecap="round"><path d="M-12 -22 L-15 -28 M-12 -22 L-12 -29 M-12 -22 L-9 -28"/><path d="M12 -22 L15 -28 M12 -22 L12 -29 M12 -22 L9 -28"/></g>
+<circle cy="-4" r="7.5" fill="url(#skin)"/>
+<path d="M-7.5 -3 Q-8 -13 0 -13 Q8 -13 7.5 -3 Q4 -8 0 -8 Q-4 -8 -7.5 -3Z" fill="#14100e"/>
+<circle cx="-3" cy="-6" r="1.4" fill="#7cc4ae"/><circle cx="3" cy="-6" r="1.4" fill="#7cc4ae"/>
+</svg>

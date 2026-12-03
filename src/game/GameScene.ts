@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ART, ART_RES } from '../data/art';
-import { ENEMIES, PACKS, bossHealth, enemyDamage, enemyHealth, enemyXp, extraShades, packsAlive, aggroScale, type EnemyDef, type EnemyId } from '../data/enemies';
+import { ENEMIES, packsFor, bossHealth, enemyDamage, enemyHealth, enemyXp, extraShades, packsAlive, aggroScale, type EnemyDef, type EnemyId } from '../data/enemies';
 import { RARITY, type Slot } from '../data/items';
 import { SKILL_BY_ID, SLOT_KEY, SPEED_SCALED, rankScale, type BarSlot, type SkillId } from '../data/skills';
 import { TIER_LEVELS, refundCost, resetCost, type NodeId } from '../data/tree';
@@ -13,6 +13,7 @@ import { BAG_SIZE, MAX_DRAUGHTS, MAX_LEVEL, Player, TOLL_MAX, xpToNext } from '.
 import { makeTextures } from './textures';
 import { castPsychopomp, drawPsychopomp, enemyTarget, fieldSoothes, glideEnd, glideHit, hitAlly, psychoDamageMult, psychoOnKill, psychoSlow, updatePsychopomp, type Ally, type Curse, type Drain, type PZone } from './psychopomp';
 import { castHuntress, drawHuntress, huntDamageMult, huntDodgeMult, huntEvades, huntOnDodge, huntOnKill, huntSlow, updateHuntress, type HZone, type Hound, type Trap } from './huntress';
+import { drawFoes, initFoe, interruptFoe, updateFoe, type FoeState } from './foes';
 import { ELITE_CHANCE, ELITE_REWARD, absorb, cooldownMult, drawElites, eliteIndex, makeElite, onEliteDeath, onEliteHit, rollMods, updateElite, updateHazards, type EliteState, type Hazard } from './elites';
 import { log } from '../logger';
 import {
@@ -59,6 +60,8 @@ export interface Enemy {
   elite?: EliteState;
   /** Only Charon has this. */
   boss?: BossState;
+  /** Harpies, Bronze Bulls and Keres: their dives, charges and blinks. */
+  foe?: FoeState;
   /** Called up by Charon: may cross into his arena. */
   bossAdd?: boolean;
   // Psychopomp effects on enemies.
@@ -1353,7 +1356,8 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------- enemies
 
   private spawnPack() {
-    const comp: EnemyId[] = [...PACKS[Math.floor(Math.random() * PACKS.length)]];
+    const packs = packsFor(this.player.level);
+    const comp: EnemyId[] = [...packs[Math.floor(Math.random() * packs.length)]];
     for (let i = extraShades(this.player.level); i > 0; i--) comp.push('shade');
     let cx = 0, cy = 0;
     let fallback: [number, number] | null = null;
@@ -1396,6 +1400,7 @@ export class GameScene extends Phaser.Scene {
     if (def.kind === 'ranged') {
       e.glow = this.add.image(x, y, 'soulfire').setDepth(DEPTH.projectiles).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
     }
+    if (def.special) initFoe(e);
     this.moveCircle(e, def.radius, 0, 0);
     this.enemies.push(e);
     return e;
@@ -1447,6 +1452,7 @@ export class GameScene extends Phaser.Scene {
       }
       if (e.stun > 0) {
         e.stun -= dt;
+        interruptFoe(e);
         e.sprite.setScale(e.baseScale);
         this.syncEnemy(e);
         continue;
@@ -1459,6 +1465,11 @@ export class GameScene extends Phaser.Scene {
       const hidden = p.dead || p.veil > 0;
       const aggro = def.aggro * aggroScale(p.level);
       if (hidden && !foe && e.state !== 'idle') { e.state = 'idle'; e.glow?.setVisible(false); e.sprite.setScale(e.baseScale); }
+      if (e.foe) {
+        updateFoe(this, e, dt, { foe, tx: foe ? foe.x : p.x, ty: foe ? foe.y : p.y, tr, dist, ang: toPlayer, speed, aggro, hidden, ts });
+        this.syncEnemy(e);
+        continue;
+      }
       switch (e.state) {
         case 'idle':
           if ((!hidden || foe) && dist < aggro) e.state = 'chase';
@@ -2056,7 +2067,7 @@ export class GameScene extends Phaser.Scene {
     // Danger telegraphs are always verdigris.
     for (const e of this.enemies) {
       if (!e.alive) continue;
-      if (e.state === 'windup' && e.def.kind === 'melee') {
+      if (e.state === 'windup' && e.def.kind === 'melee' && !e.def.special) {
         const prog = 1 - e.timer / e.def.windup;
         g.fillStyle(VERDIGRIS, 0.1 + prog * 0.2);
         g.slice(e.x, e.y, e.def.attackRange + e.def.radius + 10, e.facing - 0.7, e.facing + 0.7, false);
@@ -2077,6 +2088,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     drawOracle(this, g);
+    drawFoes(this, g);
     drawElites(this, g);
     drawBoss(this, g);
     if (this.cls === 'psychopomp') drawPsychopomp(this, g);
