@@ -353,3 +353,30 @@ body.show-ranges .range { display: inline; }
 .reroll-stats button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
 .reroll-stats button:disabled { opacity: .45; cursor: not-allowed; }
 .reroll-stats button.short { color: #e0573a; }
+
+/* Zones and toll tiers: the zone name under the level, the ferry panel, and the fade as the ferry crosses. */
+.zone { font-family: var(--display); font-size: 15px; font-weight: 600; color: #a9e3cf; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
+.zone:empty { display: none; }
+.ferrycard { gap: 10px; }
+.ferrycard .subhead { margin: 8px 0 0; }
+.ferrycard #ferryFight { align-self: flex-start; }
+.ferrycard #ferryFight:disabled { opacity: .5; cursor: not-allowed; }
+.destpick { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.destcard { text-align: left; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 12px; background: rgba(10,7,5,.55); border: 1px solid var(--line); color: var(--marble-dim); }
+.destcard b { font-family: var(--display); font-size: 21px; font-weight: 600; color: #f0dcae; }
+.destcard .here { align-self: center; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #a9e3cf; }
+.destcard .bl { grid-column: 1 / -1; font-size: 12px; line-height: 1.45; }
+.destcard:hover:not(:disabled) { border-color: var(--gilt); }
+.destcard.on { border-color: var(--gold); background: rgba(240,209,137,.08); box-shadow: 0 0 0 1px var(--gold) inset; }
+.destcard.locked { opacity: .5; cursor: not-allowed; }
+.tierpick { display: flex; flex-wrap: wrap; gap: 6px; }
+.tierbtn { min-width: 42px; padding: 5px 10px; background: rgba(10,7,5,.6); border: 1px solid var(--line); font-family: var(--display); font-size: 17px; font-weight: 700; color: var(--marble-dim); }
+.tierbtn:hover:not(:disabled) { border-color: var(--gilt); color: #f0dcae; }
+.tierbtn.on { border-color: var(--gold); color: var(--gold); background: rgba(240,209,137,.1); }
+.tierbtn:disabled { opacity: .35; cursor: not-allowed; }
+.ferrycard .tiersum { font-size: 13px; color: #f0dcae; }
+.ferrycard .why { font-size: 13px; color: #e0705a; min-height: 1em; }
+.ferrycard .why:empty { display: none; }
+.ferrycard .primary:disabled { filter: grayscale(.7); opacity: .6; cursor: not-allowed; }
+#game { transition: opacity .6s; }
+body.crossing #game { opacity: 0; }

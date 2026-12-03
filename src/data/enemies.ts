@@ -1,4 +1,4 @@
-export type EnemyId = 'shade' | 'boneHoplite' | 'lampad' | 'charon';
+export type EnemyId = 'shade' | 'boneHoplite' | 'lampad' | 'charon' | 'cerberus';
 
 export interface EnemyDef {
   id: EnemyId;
@@ -44,6 +44,11 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
   charon: {
     id: 'charon', name: 'Charon', art: 'charon', scale: 2.2, radius: 38, hp: 850, speed: 92, damage: 17,
     attackRange: 180, attackCooldown: 1.3, windup: 0.85, xp: 320, aggro: 2000, kind: 'melee', itemDropChance: 1,
+  },
+  // The boss of the Asphodel Meadows, at the Gate of Hades. His attacks live in src/game/cerberus.ts.
+  cerberus: {
+    id: 'cerberus', name: 'Cerberus', art: 'cerberus', scale: 2.4, radius: 44, hp: 1250, speed: 118, damage: 21,
+    attackRange: 170, attackCooldown: 1.1, windup: 0.7, xp: 480, aggro: 2000, kind: 'melee', itemDropChance: 1,
   },
 };
 
