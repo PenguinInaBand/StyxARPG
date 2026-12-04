@@ -354,6 +354,38 @@ body.show-ranges .range { display: inline; }
 .reroll-stats button:disabled { opacity: .45; cursor: not-allowed; }
 .reroll-stats button.short { color: #e0573a; }
 
+/* Ascension: the archetype chooser and its branch, under the skill tree. */
+.ascsec { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--gilt); }
+.ascsec .aschead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+.ascsec .aschead h3 { margin: 0; color: #f0dcae; }
+.ascsec .aschead span { font-size: 13px; color: var(--marble-dim); }
+.ascsec .aschead span b { color: var(--gold); font-family: var(--display); font-size: 18px; }
+.ascpair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.asccard { display: grid; grid-template-columns: 40px 1fr; gap: 6px 12px; padding: 12px; border: 1px solid var(--line); background: rgba(10,7,5,.35); }
+.asccard.locked { opacity: .55; }
+.asccard.chosen { border-color: var(--gold); background: rgba(240,209,137,.06); }
+.asccard .bglyph { width: 36px; height: 36px; grid-row: span 3; }
+.asccard h4 { margin: 0; font-family: var(--display); font-size: 18px; color: #f0dcae; }
+.asccard h4 small { font-size: 12px; font-weight: 400; color: var(--marble-dim); margin-left: 6px; }
+.asccard p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--marble-dim); }
+.asccard p b { color: #f0dcae; }
+.asccard button { justify-self: start; background: rgba(10,7,5,.6); border: 1px solid var(--gilt); padding: 4px 12px; font-size: 13px; }
+.asccard button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
+.asccard button:disabled { opacity: .45; cursor: not-allowed; }
+.ascbranch { display: grid; grid-template-columns: 92px 1fr 1fr 1fr; gap: 12px; align-items: start; padding: 12px; margin-top: 10px; border: 1px solid var(--gold); background: rgba(240,209,137,.05); }
+.ascbranch .pcol .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: #8a7a62; }
+.ascbranch .pcol.locked { opacity: .5; }
+.ascswitch { margin-top: 10px; }
+.ascswitch .asccard { grid-template-columns: 40px 1fr auto; align-items: center; }
+.ascswitch .asccard .bglyph { grid-row: auto; }
+/* Sound settings in the pause menu. */
+.soundset { border: 1px solid #4a3820; padding: 10px 14px 12px; margin: 0; display: grid; grid-template-columns: auto 1fr 3.2em; gap: 8px 12px; align-items: center; }
+.soundset legend { font-family: var(--display); font-size: 18px; color: #f0dcae; padding: 0 6px; }
+.soundset label { color: var(--marble-dim); font-size: 14px; }
+.soundset input[type=range] { width: 100%; accent-color: var(--gold); }
+.soundset output { font-size: 13px; color: var(--marble-dim); text-align: right; font-variant-numeric: tabular-nums; }
+.soundset .mute { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.soundset .mute input { accent-color: var(--gold); }
 /* Zones and toll tiers: the zone name under the level, the ferry panel, and the fade as the ferry crosses. */
 .zone { font-family: var(--display); font-size: 15px; font-weight: 600; color: #a9e3cf; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
 .zone:empty { display: none; }

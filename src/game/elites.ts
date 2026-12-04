@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ENEMIES } from '../data/enemies';
 import { log } from '../logger';
+import { sound } from './audio';
 import { DEPTH, type Enemy, type GameScene } from './GameScene';
 
 // Elite enemies: a stronger member of a pack with one or two modifiers, a name and better loot.
@@ -154,6 +155,7 @@ export function updateHazards(s: GameScene, dt: number) {
       if (inside && h.tick <= 0) { h.tick = 0.5; s.damagePlayer(h.dmg); }
     } else if (h.life <= 0) {
       s.cameras.main.shake(160, 0.005);
+      sound.play('burst', h);
       if (inside) s.damagePlayer(h.dmg);
     }
   }

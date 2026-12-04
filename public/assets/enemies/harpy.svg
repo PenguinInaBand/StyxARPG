@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -40 80 80">
+<!-- Enemy template: 80 x 80 units, centred on the origin, facing up. Harpy: wings spread wide, talons at the front. -->
+<defs><linearGradient id="wingL" x1="1" x2="0" y1="0" y2=".4"><stop offset="0" stop-color="#6b4a33"/><stop offset=".6" stop-color="#3f2b1d"/><stop offset="1" stop-color="#1e140d"/></linearGradient><linearGradient id="wingR" x1="0" x2="1" y1="0" y2=".4"><stop offset="0" stop-color="#5c3f2b"/><stop offset=".6" stop-color="#352418"/><stop offset="1" stop-color="#170f0a"/></linearGradient><radialGradient id="body" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#8a6a4c"/><stop offset=".6" stop-color="#4e3624"/><stop offset="1" stop-color="#22170f"/></radialGradient><radialGradient id="skin" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#d9c4a6"/><stop offset="1" stop-color="#7d6650"/></radialGradient></defs>
+<path d="M-6 -2 Q-22 -14 -38 -6 Q-30 -2 -34 4 Q-26 2 -28 9 Q-19 5 -18 12 Q-12 6 -6 8Z" fill="url(#wingL)"/>
+<path d="M6 -2 Q22 -14 38 -6 Q30 -2 34 4 Q26 2 28 9 Q19 5 18 12 Q12 6 6 8Z" fill="url(#wingR)"/>
+<g fill="none" stroke="#a5835c" stroke-width=".9" opacity=".45"><path d="M-10 0 Q-22 -6 -32 -4"/><path d="M-10 4 Q-20 2 -26 6"/><path d="M10 0 Q22 -6 32 -4"/><path d="M10 4 Q20 2 26 6"/></g>
+<ellipse cy="4" rx="8" ry="12" fill="url(#body)"/>
+<path d="M-4 15 L-6 22 L-3 19 Z M4 15 L6 22 L3 19 Z" fill="#2a1d13"/>
+<circle cy="-8" r="6.5" fill="url(#skin)"/>
+<path d="M-6.5 -8 Q-6 -16 0 -15.5 Q6 -16 6.5 -8 Q4 -11 0 -11 Q-4 -11 -6.5 -8Z" fill="#1a120c"/>
+<g stroke="#e8e2c8" stroke-width="1.4" stroke-linecap="round"><path d="M-4 -14 L-5.5 -19"/><path d="M4 -14 L5.5 -19"/></g>
+</svg>

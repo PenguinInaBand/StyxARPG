@@ -6,6 +6,7 @@ import { MAX_DRAUGHTS } from './player';
 import { ZONES, tierName, tierToll, type ZoneId } from '../data/zones';
 import { openFerry } from '../ui/ferry';
 import { log } from '../logger';
+import { sound } from './audio';
 import { BANK_Y, DEPTH, WORLD_H, WORLD_W, type GameScene } from './GameScene';
 
 // Crossing between the zones, and how each zone looks. The zones' numbers live in src/data/zones.ts.
@@ -54,6 +55,7 @@ export function cross(s: GameScene, zone: ZoneId, tier: number) {
   s.saveProgress();
   log('ZONE', `crossing from ${from} to ${zone} at tier ${tier}`);
   s.setPaused(true);
+  sound.play('ferry');
   s.hud.toast(`The ferry carries you to ${ZONES[zone].name}${tier ? ` · ${tierName(tier)}` : ''}…`, '#a9e3cf');
   try { sessionStorage.setItem(AUTOSTART_KEY, '1'); } catch { /* storage blocked */ }
   document.body.classList.add('crossing');

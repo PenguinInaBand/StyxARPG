@@ -1,4 +1,4 @@
-export type EnemyId = 'shade' | 'boneHoplite' | 'lampad' | 'charon' | 'cerberus';
+export type EnemyId = 'shade' | 'boneHoplite' | 'lampad' | 'harpy' | 'bronzeBull' | 'ker' | 'charon' | 'cerberus';
 
 export interface EnemyDef {
   id: EnemyId;
@@ -22,6 +22,8 @@ export interface EnemyDef {
   keepDistance?: [number, number];
   projectileSpeed?: number;
   itemDropChance: number;
+  /** An enemy with its own moves: the Harpy's dive, the Bronze Bull's charge, the Ker's blink and curse. See src/game/foes.ts. */
+  special?: 'dive' | 'charge' | 'blink';
 }
 
 export const ENEMIES: Record<EnemyId, EnemyDef> = {
@@ -38,6 +40,22 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     id: 'lampad', name: 'Lampad', art: 'lampad', scale: 1, radius: 17, hp: 32, speed: 105, damage: 10,
     attackRange: 360, attackCooldown: 2.3, windup: 0.6, xp: 14, aggro: 520, kind: 'ranged', keepDistance: [240, 330],
     projectileSpeed: 330, itemDropChance: 0.25,
+  },
+  // Swoops around the hero at a distance, then dives through in a straight line. Step aside from the line.
+  harpy: {
+    id: 'harpy', name: 'Harpy', art: 'harpy', scale: 1, radius: 16, hp: 22, speed: 150, damage: 9,
+    attackRange: 30, attackCooldown: 2.6, windup: 0.6, xp: 9, aggro: 540, kind: 'melee', itemDropChance: 0.12, special: 'dive',
+  },
+  // Slow and heavy. Paws the ground, then charges down a lane. If it runs into a column or a Bronze Wall it's stunned.
+  bronzeBull: {
+    id: 'bronzeBull', name: 'Bronze Bull', art: 'bronze-bull', scale: 1.35, radius: 26, hp: 120, speed: 62, damage: 15,
+    attackRange: 40, attackCooldown: 1.8, windup: 0.6, xp: 30, aggro: 460, kind: 'melee', itemDropChance: 0.35, special: 'charge',
+  },
+  // A death spirit. Keeps away, lays curse rings under the hero, and blinks away when cornered.
+  ker: {
+    id: 'ker', name: 'Ker', art: 'ker', scale: 1, radius: 16, hp: 38, speed: 110, damage: 11,
+    attackRange: 420, attackCooldown: 3.2, windup: 0.5, xp: 18, aggro: 560, kind: 'melee', keepDistance: [210, 320],
+    itemDropChance: 0.25, special: 'blink',
   },
   // The boss. His attacks live in src/game/boss.ts; the numbers here are his base health, damage and experience,
   // which grow with the hero's level like every other enemy's. One kill is worth about one level of experience.
@@ -91,4 +109,17 @@ export const PACKS: EnemyId[][] = [
   ['lampad', 'lampad', 'shade', 'shade', 'boneHoplite'],
   ['shade', 'shade', 'shade', 'shade', 'lampad'],
   ['boneHoplite', 'lampad', 'shade', 'shade'],
+  ['harpy', 'harpy', 'harpy', 'shade', 'shade'],
+  ['harpy', 'harpy', 'lampad', 'shade', 'shade', 'shade'],
+  ['bronzeBull', 'shade', 'shade', 'shade', 'shade'],
+  ['bronzeBull', 'boneHoplite', 'harpy', 'harpy'],
+  ['ker', 'shade', 'shade', 'shade', 'shade', 'shade'],
+  ['ker', 'ker', 'boneHoplite', 'shade', 'shade'],
+  ['ker', 'harpy', 'harpy', 'bronzeBull'],
 ];
+
+/** The hero's level when each newer enemy starts to appear, so the first levels stay gentle. */
+export const ENEMY_UNLOCK: Partial<Record<EnemyId, number>> = { harpy: 2, bronzeBull: 4, ker: 6 };
+
+/** The packs that can spawn at this level: those whose every member has turned up by now. */
+export const packsFor = (level: number) => PACKS.filter((pack) => pack.every((id) => (ENEMY_UNLOCK[id] ?? 1) <= level));

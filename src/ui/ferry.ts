@@ -74,7 +74,7 @@ function render() {
     b.disabled = locked;
     const here = s.zone === id ? '<span class="here">You are here</span>' : '';
     const blurb = id === 'shore'
-      ? 'Where you washed up. Shades, Bone Hoplites and Lampads. Charon waits at his landing.'
+      ? 'Where you washed up, among the restless dead. Charon waits at his landing.'
       : locked ? 'Beat Charon to earn passage.' : 'Across the Styx: grey fields of asphodel, tougher dead, better loot. Cerberus guards the Gate of Hades to the south.';
     b.innerHTML = `<b>${ZONES[id].name}</b>${here}<span class="bl">${blurb}</span>`;
     b.addEventListener('click', () => { dest = id; render(); });

@@ -1,4 +1,4 @@
-import { PACKS, type EnemyId } from './enemies';
+import { ENEMY_UNLOCK, packsFor, type EnemyId } from './enemies';
 
 // The two zones and the endgame toll tiers.
 //
@@ -22,7 +22,8 @@ export interface ZoneDef {
   luck: number;
   /** Added to the chance a pack brings an elite. */
   eliteBonus: number;
-  packs: EnemyId[][];
+  /** The packs that can spawn here at a hero level. Newer enemy types join as they unlock (ENEMY_UNLOCK). */
+  packs: (level: number) => EnemyId[][];
   /** Where the hero arrives, and rises again after falling. */
   spawn: { x: number; y: number };
   /** Columns: where they stand, so heroes, enemies and missiles bump into them. */
@@ -31,19 +32,25 @@ export interface ZoneDef {
   floorTint: number;
 }
 
-/** Packs on the far bank lean on the tougher dead: more Bone Hoplites and Lampads, fewer lone shades. */
-const ASPHODEL_PACKS: EnemyId[][] = [
+/** Packs on the far bank lean on the tougher dead: more Bone Hoplites, Lampads, Bronze Bulls and Keres, fewer lone shades. */
+export const ASPHODEL_PACKS: EnemyId[][] = [
   ['boneHoplite', 'boneHoplite', 'boneHoplite', 'shade', 'shade'],
   ['lampad', 'lampad', 'lampad', 'shade', 'shade'],
   ['boneHoplite', 'lampad', 'lampad', 'shade', 'shade', 'shade'],
   ['shade', 'shade', 'shade', 'shade', 'shade', 'shade', 'shade'],
   ['boneHoplite', 'boneHoplite', 'lampad', 'lampad'],
+  ['harpy', 'harpy', 'harpy', 'harpy', 'lampad'],
+  ['bronzeBull', 'bronzeBull', 'shade', 'shade', 'shade'],
+  ['bronzeBull', 'boneHoplite', 'lampad', 'harpy', 'harpy'],
+  ['ker', 'ker', 'ker', 'shade', 'shade'],
+  ['ker', 'bronzeBull', 'lampad', 'lampad'],
 ];
+const asphodelPacks = (level: number) => ASPHODEL_PACKS.filter((pack) => pack.every((id) => (ENEMY_UNLOCK[id] ?? 1) <= level));
 
 export const ZONES: Record<ZoneId, ZoneDef> = {
   shore: {
     id: 'shore', name: 'The Styx shore', levelBonus: 0, itemBonus: 0, xpMult: 1, obolMult: 1, luck: 0, eliteBonus: 0,
-    packs: PACKS, spawn: { x: 1300, y: 1450 }, floorTint: 0xffffff,
+    packs: packsFor, spawn: { x: 1300, y: 1450 }, floorTint: 0xffffff,
     columns: [
       [420, 520], [900, 640], [1700, 560], [2200, 700], [300, 1100], [760, 1300], [1250, 980],
       [1900, 1150], [2380, 1400], [1550, 1550], [600, 1650], [2050, 1700],
@@ -51,7 +58,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
   },
   asphodel: {
     id: 'asphodel', name: 'Asphodel Meadows', levelBonus: 2, itemBonus: 1, xpMult: 1.35, obolMult: 1.35, luck: 0.3, eliteBonus: 0.06,
-    packs: ASPHODEL_PACKS, spawn: { x: 1300, y: 480 }, floorTint: 0xb6bcaa,
+    packs: asphodelPacks, spawn: { x: 1300, y: 480 }, floorTint: 0xb6bcaa,
     // Kept clear of Cerberus's ring at the Gate of Hades, except the two gateposts.
     columns: [
       [380, 560], [1000, 700], [1720, 640], [2280, 560], [240, 1080], [660, 1250], [2060, 1080],

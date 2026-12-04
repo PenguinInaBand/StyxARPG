@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { MAX_TIER, ROMAN_TIERS, TIER_LEVEL } from '../data/zones';
 import { log } from '../logger';
 import { generateItem } from './items';
+import { sound } from './audio';
 import { hitAlly, psychoSlow } from './psychopomp';
 import { huntSlow } from './huntress';
 import { lane, rotateToward, type ActKind, type BossState } from './boss';
@@ -137,6 +138,8 @@ export function callCerberus(s: GameScene): boolean {
   s.cameras.main.shake(320, 0.008);
   s.floatText(e.x, e.y - 80, LINES.wake, '#e6efe9', 22);
   s.hud.toast('Cerberus, Hound of Hades', '#f0dcae');
+  sound.play('cerberusHowl');
+  sound.setBoss(1);
   log('BOSS', `Cerberus woken at level ${p.level}, tier ${s.tier}`);
   return true;
 }
@@ -225,6 +228,7 @@ export function updateCerberus(s: GameScene, e: Enemy, dt: number) {
             if (Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(al.y - e.y, al.x - e.x) - a.angle - off)) < half) hitAlly(s, al, e.damage, e);
           }
         }
+        sound.play('cerberusBite', e);
         if (hit) s.damagePlayer(e.damage, e);
         s.cameras.main.shake(110, 0.004);
         // In the last phase every bite leaves the ground burning where the middle head snapped.
@@ -253,6 +257,7 @@ export function updateCerberus(s: GameScene, e: Enemy, dt: number) {
         e.sprite.setScale(e.baseScale);
         s.moveCircle(e, e.def.radius, 0, 0);
         s.cameras.main.shake(180, 0.007);
+        sound.play('cerberusLand', e);
         const ring = s.add.circle(a.tx!, a.ty!, 20).setStrokeStyle(4, PALE, 0.9).setDepth(DEPTH.fx);
         s.tweens.add({ targets: ring, radius: POUNCE_R, alpha: 0, duration: 320, onComplete: () => ring.destroy() });
         if (dist(p, { x: a.tx!, y: a.ty! }) < POUNCE_R + p.radius * 0.5) s.damagePlayer(e.damage * 1.3, e);
@@ -274,6 +279,7 @@ export function updateCerberus(s: GameScene, e: Enemy, dt: number) {
       }
       // A stream of fire that sweeps across the marked cone from one side to the other.
       const SWEEP = 1.25;
+      if (!a.run) sound.play('cerberusBreath', e);
       a.run = (a.run ?? 0) + t;
       const k = Math.min(1, a.run / SWEEP);
       const ang = a.angle - 0.7 + 1.4 * k;
@@ -299,6 +305,7 @@ export function updateCerberus(s: GameScene, e: Enemy, dt: number) {
       }
       // All three heads breathe at once, turning, so the fire spirals out from him.
       const SPIN = 1.7;
+      if (!a.run) sound.play('cerberusBreath', e);
       a.run = (a.run ?? 0) + t;
       a.emit = (a.emit ?? 0) - t;
       if (a.emit <= 0) {
@@ -337,6 +344,7 @@ function startAct(s: GameScene, e: Enemy, d: number, toHero: number) {
   for (let i = 0; i < w.length; i++) { roll -= weights[i]; if (roll <= 0) { kind = w[i][0]; break; } }
   const m = windupMult(b);
   const total = { bite: 0.7, pounce: 0.8, breath: 0.85, inferno: 1.0 }[kind as 'bite'] * m;
+  sound.play('charonWindup', e);
   b.act = { kind, t: total, total, angle: toHero, tx: p.x, ty: Math.max(BANK_Y + 40, p.y), leaps: b.phase === 3 ? 3 : 1, emit: 0, run: 0, dist: 0 };
 }
 
@@ -350,6 +358,8 @@ function enterPhase(s: GameScene, e: Enemy, phase: 2 | 3) {
   e.sprite.setScale(e.baseScale);
   s.floatText(e.x, e.y - 84, phase === 2 ? LINES.phase2 : LINES.phase3, '#e6efe9', 22);
   s.cameras.main.shake(340, 0.008);
+  sound.play('cerberusHowl');
+  sound.setBoss(phase);
   const ring = s.add.circle(e.x, e.y, 30).setStrokeStyle(5, VERDIGRIS, 0.9).setDepth(DEPTH.fx);
   s.tweens.add({ targets: ring, radius: 280, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
   // His howl calls up the dead of the meadows. They give experience but no loot.
@@ -394,6 +404,8 @@ export function onCerberusDeath(s: GameScene, e: Enemy) {
   s.dropLoot('draught', e.x - 24, e.y + 46, 1);
   s.dropLoot('draught', e.x + 24, e.y + 46, 1);
   s.cameras.main.shake(420, 0.009);
+  sound.play('charonDefeat');
+  sound.setBoss(0);
   s.floatText(e.x, e.y - 84, LINES.win, '#f0dcae', 26);
   let note = `Cerberus is defeated. He returns to the gate in ${RETURN_TIME}s.`;
   if (s.player.level >= TIER_LEVEL && s.tier >= s.maxTier && s.maxTier < MAX_TIER) {

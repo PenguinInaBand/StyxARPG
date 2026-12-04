@@ -67,6 +67,9 @@ Her arrows, snares, thorns and falling Volley arrows are drawn in code (see belo
 | `enemies/shade.svg` | Shade | Small and ghostly. Comes in swarms. |
 | `enemies/bone-hoplite.svg` | Bone Hoplite | The shield must be at the front (top), since it blocks hits from that side. |
 | `enemies/lampad.svg` | Lampad | Keep the torch at the top right, about (16, -30) from the centre. The attack glow is placed there. |
+| `enemies/harpy.svg` | Harpy | Wings spread wide. She dives head first, so the head and talons are at the front (top). |
+| `enemies/bronze-bull.svg` | Bronze Bull | Drawn at 1.35 scale. Horns at the front (top), since he charges that way. |
+| `enemies/ker.svg` | Ker | A death spirit in a ragged shroud. Her blink and curse glows are drawn in code. |
 | `enemies/charon.svg` | Charon, the boss | Drawn on the same 80 × 80 canvas and scaled up 2.2 times. Keep his lantern at the left, about (-20, -12) from the centre: its glow and his soulfire rings come from there. |
 
 ## Props and items

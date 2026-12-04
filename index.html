@@ -100,6 +100,7 @@
       <div class="barrow"><span class="lbl">Skill bar</span><div id="treeBar"></div>
         <p class="hint">Pick one basic attack for left click; they cost nothing, and switching is free. Click a skill or passive to add a rank; right-click to take one back for a few obols. At rank 2, pick one of a skill's two upgrades. Drag learned skills onto the bar; right-click a slot to clear it. The game is paused while this is open.</p></div>
       <div id="treeGrid" class="tgrid"></div>
+      <div id="treeAsc" class="ascsec"></div>
     </section>
 
     <div id="paused" class="modal" hidden>
@@ -112,6 +113,13 @@
         </div>
         <div id="pauseClassPick" class="classpick" role="radiogroup" aria-label="Switch hero" hidden></div>
         <p id="pauseClassHint" class="hint" hidden>Each hero keeps their own save. Your current hero is saved before you switch.</p>
+        <fieldset class="soundset">
+          <legend>Sound</legend>
+          <label for="vol-master">Master</label><input id="vol-master" type="range" min="0" max="100" step="1"><output id="vol-master-val"></output>
+          <label for="vol-music">Music</label><input id="vol-music" type="range" min="0" max="100" step="1"><output id="vol-music-val"></output>
+          <label for="vol-sfx">Effects</label><input id="vol-sfx" type="range" min="0" max="100" step="1"><output id="vol-sfx-val"></output>
+          <label class="mute"><input id="vol-mute" type="checkbox"> Mute all <kbd>M</kbd></label>
+        </fieldset>
       </div>
     </div>
 
@@ -161,7 +169,8 @@
           <div><kbd>G</kbd><span>Drink a healing draught</span></div>
           <div><kbd>I</kbd><span>Inventory and the merchant</span></div>
           <div><kbd>T</kbd><span>Speak with the ferryman at Charon's Landing: fight him, cross the Styx, or pay a higher toll. Also wakes Cerberus at his gate.</span></div>
-          <div><span class="keys"><kbd>P</kbd> <kbd>Esc</kbd></span><span>Pause</span></div>
+          <div><span class="keys"><kbd>P</kbd> <kbd>Esc</kbd></span><span>Pause, and sound settings</span></div>
+          <div><kbd>M</kbd><span>Mute or unmute the sound</span></div>
         </div>
         <p class="note">Verdigris green always means danger. Gold always means loot.</p>
         <div class="startrow">

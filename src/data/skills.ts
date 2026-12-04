@@ -4,6 +4,7 @@
 // and only one can be picked at a time.
 
 import type { ClassId } from './classes';
+import { ASCENSION_SKILLS, type ArchetypeId } from './ascensions';
 
 export type SkillId =
   // Hoplite
@@ -25,9 +26,13 @@ export type SkillId =
   | 'looseArrow' | 'volley' | 'heartseeker' | 'silverMoon'
   | 'markQuarry' | 'snare' | 'thornbriar' | 'hounds'
   | 'vault' | 'shadowCloak' | 'arrowWheel' | 'nightHunt'
-  | 'barbedShot' | 'moonKnives' | 'aimedShot';
+  | 'barbedShot' | 'moonKnives' | 'aimedShot'
+  // Ascension signature skills (see ascensions.ts)
+  | 'achillesCharge' | 'formPhalanx' | 'pythonCoil' | 'oakDodona' | 'gentleDeath' | 'crossroads' | 'penthesileaCharge' | 'moonfall';
 
-export type BranchId = 'Phalanx' | 'Dory' | 'Fury of Ares' | 'Sunfire' | 'Storm' | 'Fate' | 'Shades' | 'Styx' | 'Asphodel' | 'Bow' | 'Snares' | 'Night';
+export type BranchId = 'Phalanx' | 'Dory' | 'Fury of Ares' | 'Sunfire' | 'Storm' | 'Fate' | 'Shades' | 'Styx' | 'Asphodel' | 'Bow' | 'Snares' | 'Night'
+  // Ascension branches, one per archetype
+  | 'Myrmidon' | 'Strategos' | 'Pythia of Delphi' | 'Voice of Dodona' | 'Reaper of Thanatos' | 'Torchbearer of Hecate' | 'Amazon' | 'Moon-Sworn of Selene';
 /** Skill bar slots. Left click is always the chosen basic attack; the rest are chosen in the skill tree. */
 export type BarSlot = 'RMB' | '1' | '2' | '3' | '4';
 export const BAR_SLOTS: BarSlot[] = ['RMB', '1', '2', '3', '4'];
@@ -47,6 +52,8 @@ export interface SkillDef {
   basic?: true;
   /** Skills that move the hero across the field. */
   mobility?: true;
+  /** The archetype whose ascension branch holds this skill. */
+  asc?: ArchetypeId;
   maxRank: number;
   /** Seconds. Thrust, Sweeping Strike and Javelin Volley scale with attack speed instead of cooldown reduction. */
   cooldown: number;
@@ -579,6 +586,7 @@ export const SKILLS: SkillDef[] = [
   ...ORACLE.map((s) => ({ ...s, cls: 'oracle' as const })),
   ...PSYCHOPOMP.map((s) => ({ ...s, cls: 'psychopomp' as const })),
   ...HUNTRESS.map((s) => ({ ...s, cls: 'huntress' as const })),
+  ...ASCENSION_SKILLS,
 ];
 
 export const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s])) as Record<SkillId, SkillDef>;

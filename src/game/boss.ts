@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ART_RES } from '../data/art';
 import { log } from '../logger';
+import { sound } from './audio';
 import { generateItem } from './items';
 import { hitAlly, psychoSlow } from './psychopomp';
 import { huntSlow } from './huntress';
@@ -181,6 +182,8 @@ export function callFerryman(s: GameScene): boolean {
   s.cameras.main.shake(260, 0.006);
   s.floatText(e.x, e.y - 70, `“${QUOTES.call}”`, '#e6efe9', 22);
   s.hud.toast('Charon, Ferryman of the Dead', '#f0dcae');
+  sound.play('charonCall');
+  sound.setBoss(1);
   log('BOSS', `Charon called at level ${p.level}`);
   return true;
 }
@@ -300,6 +303,7 @@ export function updateCharon(s: GameScene, e: Enemy, dt: number) {
       if (a.t <= 0) {
         e.sprite.setScale(e.baseScale);
         s.arcFlash(e.x, e.y, a.angle, SWEEP_R, SWEEP_ARC, PALE);
+        sound.play('charonSweep', e);
         s.cameras.main.shake(120, 0.004);
         const half = Phaser.Math.DegToRad(SWEEP_ARC / 2);
         if (d < SWEEP_R + p.radius && Math.abs(Phaser.Math.Angle.Wrap(toHero - a.angle)) < half + 0.15) s.damagePlayer(e.damage, e);
@@ -322,6 +326,7 @@ export function updateCharon(s: GameScene, e: Enemy, dt: number) {
           s.fireProjectile('wave', e.x, e.y, a.angle + off, SURGE_SPEED, SURGE_LIFE, 26, 'enemy', e.damage * 0.9, false, 1.15);
         }
         s.cameras.main.shake(100, 0.003);
+        sound.play('charonSurge', e);
         finish(b);
       }
       break;
@@ -332,6 +337,7 @@ export function updateCharon(s: GameScene, e: Enemy, dt: number) {
         e.facing = a.angle;
         break;
       }
+      if (a.moved === undefined) sound.play('charonGlide', e);
       const step = GLIDE_SPEED * t;
       const bx = e.x, by = e.y;
       s.moveCircle(e, e.def.radius, Math.cos(a.angle) * step, Math.sin(a.angle) * step);
@@ -356,6 +362,7 @@ export function updateCharon(s: GameScene, e: Enemy, dt: number) {
         for (let i = 0; i < n; i++) {
           s.fireProjectile('soulfire', lp.x, lp.y, off + (i / n) * Math.PI * 2, 280, 2.6, 12, 'enemy', e.damage * 0.6, false, 0.9);
         }
+        sound.play('charonToll', e);
         a.rings = (a.rings ?? 1) - 1;
         if (a.rings > 0) { a.t = 0.45; a.total = 0.45; }
         else { e.sprite.setScale(e.baseScale); finish(b); }
@@ -385,6 +392,7 @@ function startAct(s: GameScene, e: Enemy, d: number, toHero: number) {
   for (let i = 0; i < w.length; i++) { roll -= weights[i]; if (roll <= 0) { kind = w[i][0]; break; } }
   const m = windupMult(b);
   const total = { sweep: 0.85, slam: 0.55, surge: 1.1, glide: 0.9, toll: 0.9 }[kind as 'sweep'] * m;
+  sound.play('charonWindup', e);
   b.act = { kind, t: total, total, angle: toHero, rings: b.phase === 3 ? 2 : 1, dist: Math.min(560, d + 120) };
   if (kind === 'slam') {
     // The pole comes down where you stand, and from phase 2 also where you're heading.
@@ -423,6 +431,8 @@ function enterPhase(s: GameScene, e: Enemy, phase: 2 | 3) {
     b.adds.push(add);
   });
   log('BOSS', `Charon phase ${phase}`);
+  sound.play('charonPhase');
+  sound.setBoss(phase);
 }
 
 /** Charon is beaten: a big purse, an item that is always heroic or unique, two more good items and draughts. */
@@ -449,6 +459,8 @@ export function onCharonDeath(s: GameScene, e: Enemy) {
   s.dropLoot('draught', e.x - 22, e.y + 42, 1);
   s.dropLoot('draught', e.x + 22, e.y + 42, 1);
   s.cameras.main.shake(400, 0.008);
+  sound.play('charonDefeat');
+  sound.setBoss(0);
   s.floatText(e.x, e.y - 80, QUOTES.win, '#f0dcae', 26);
   s.hud.toast(f.kills === 1
     ? 'Charon is defeated. He will ferry you across the Styx now: speak with him at the landing.'
@@ -466,6 +478,7 @@ export function endFightOnDeath(s: GameScene) {
   for (const a of e.boss!.adds) if (a.alive) s.dismissEnemy(a);
   s.dismissEnemy(e);
   f.charon = null;
+  sound.setBoss(0);
   if (e.def.id === 'cerberus') { gateAway(s, 5); log('BOSS', 'Cerberus went back to his gate'); return; }
   f.away = 5;
   log('BOSS', 'Charon returned to the river');

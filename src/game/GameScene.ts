@@ -12,9 +12,13 @@ import { clearSave, loadSave, writeSave } from './save';
 import { BAG_SIZE, MAX_DRAUGHTS, MAX_LEVEL, Player, TOLL_MAX, xpToNext } from './player';
 import { makeTextures } from './textures';
 import { castPsychopomp, drawPsychopomp, enemyTarget, fieldSoothes, glideEnd, glideHit, hitAlly, psychoDamageMult, psychoOnKill, psychoSlow, updatePsychopomp, type Ally, type Curse, type Drain, type PZone } from './psychopomp';
+import { ascAttackSpeed, ascCooldownMult, ascCritBonus, ascDamageMult, ascDashEnd, ascDashHit, ascForbids, ascOnHit, ascOnKill, ascRegenMult, ascSlow, ascTakenMult, castAscension, updateAscension } from './ascensions';
+import { ARCHETYPE_BY_ID, ASCEND_LEVEL, CAPSTONE_LEVEL, switchCost, type ArchetypeId } from '../data/ascensions';
 import { castHuntress, drawHuntress, huntDamageMult, huntDodgeMult, huntEvades, huntOnDodge, huntOnKill, huntSlow, updateHuntress, type HZone, type Hound, type Trap } from './huntress';
+import { drawFoes, initFoe, interruptFoe, updateFoe, type FoeState } from './foes';
 import { ELITE_CHANCE, ELITE_REWARD, absorb, cooldownMult, drawElites, eliteIndex, makeElite, onEliteDeath, onEliteHit, rollMods, updateElite, updateHazards, type EliteState, type Hazard } from './elites';
 import { log } from '../logger';
+import { sound } from './audio';
 import {
   UniqueState, dodgeDistance, dodgeRecharge, drawUniques, obolMult, uniqueAttackSpeed, uniqueBlockBonus, uniqueDamageMult,
   uniqueEnemyTimeScale, uniqueEvades, uniqueMoveMult, uniqueOnBlock, uniqueOnCast, uniqueOnDodge, uniqueOnHit, uniqueOnHurt,
@@ -58,6 +62,8 @@ export interface Enemy {
   elite?: EliteState;
   /** Only Charon has this. */
   boss?: BossState;
+  /** Harpies, Bronze Bulls and Keres: their dives, charges and blinks. */
+  foe?: FoeState;
   /** Called up by Charon: may cross into his arena. */
   bossAdd?: boolean;
   // Psychopomp effects on enemies.
@@ -251,6 +257,7 @@ export class GameScene extends Phaser.Scene {
     this.bossFight = createLanding(this, 0);
     if (this.zone === 'asphodel') this.gate = createGate(this, 0);
     this.loadProgress();
+    sound.listener = () => this.player;
     this.time.addEvent({ delay: 10000, loop: true, callback: () => this.saveProgress() });
     window.addEventListener('pagehide', () => this.saveProgress());
     this.cameras.main.startFollow(this.player.container, true, 0.12, 0.12);
@@ -387,7 +394,7 @@ export class GameScene extends Phaser.Scene {
   insightRegen() {
     const p = this.player;
     const corona = p.corona > 0 && p.hasUnique('mantleHelios') ? 1.5 : 1;
-    return p.info.regen * (1 + 0.1 * this.sr('longDay')) * (this.sr('midday') ? 0.75 : 1) * corona;
+    return p.info.regen * (1 + 0.1 * this.sr('longDay')) * (this.sr('midday') ? 0.75 : 1) * corona * ascRegenMult(this);
   }
 
   /** How fast cooldowns recover: doubled inside your own Slow Time with Borrowed Time. */
@@ -429,7 +436,7 @@ export class GameScene extends Phaser.Scene {
   private attackSpeedFor(id: SkillId) {
     const p = this.player;
     return p.stats.attackSpeed + uniqueAttackSpeed(this) + (p.bloodlust > 0 ? 0.3 : 0) + (id === 'thrust' && this.up('thrust', 1) ? 0.2 : 0)
-      + (id === 'moonKnives' && this.up('moonKnives', 1) ? 0.25 : 0);
+      + (id === 'moonKnives' && this.up('moonKnives', 1) ? 0.25 : 0) + ascAttackSpeed(this);
   }
   /** Resource a skill costs: doubled by Unbreakable Oath, halved under the Huntress's Silver Moon. */
   skillCost(id: SkillId) {
@@ -443,7 +450,7 @@ export class GameScene extends Phaser.Scene {
     if (id === 'raiseShade' && this.sr('legion')) return 0.25;
     if (SPEED_SCALED.includes(id)) return def.cooldown / (1 + this.attackSpeedFor(id));
     const base = def.cooldown - (id === 'poleVault' && this.up('poleVault', 0) ? 2 : 0) - (id === 'sunstep' && this.up('sunstep', 1) ? 3 : 0);
-    return base * (1 - this.player.stats.cdr);
+    return base * (1 - this.player.stats.cdr) * ascCooldownMult(this, id);
   }
 
   // ---------------------------------------------------------------- update
@@ -488,6 +495,7 @@ export class GameScene extends Phaser.Scene {
     updateGate(this, dt);
     if (this.cls === 'psychopomp') updatePsychopomp(this, dt);
     if (this.cls === 'huntress') updateHuntress(this, dt);
+    updateAscension(this, dt);
     if (!p.dead) updateUniques(this, dt);
     this.updateLoot(dt);
     this.updateRespawns(dt);
@@ -565,6 +573,11 @@ export class GameScene extends Phaser.Scene {
             }
           }
         }
+      } else if (d.kind === 'asc') {
+        for (const e of this.enemies) {
+          if (!e.alive || d.hit.has(e)) continue;
+          if (Phaser.Math.Distance.Between(e.x, e.y, p.x, p.y) < e.def.radius + p.radius + 14) { d.hit.add(e); ascDashHit(this, e, Math.atan2(d.vy, d.vx)); }
+        }
       } else if ((d.kind === 'leap' || d.kind === 'poleVault') && d.land) {
         // Rise and fall over the jump.
         const prog = 1 - d.t / d.land.total;
@@ -577,6 +590,7 @@ export class GameScene extends Phaser.Scene {
       if (d.t <= 0) {
         p.dash = null;
         if (d.kind === 'leap') this.leapLanding();
+        if (d.kind === 'asc') ascDashEnd(this, Math.atan2(d.vy, d.vx));
         if (d.kind === 'poleVault') this.poleVaultLanding(Math.atan2(d.vy, d.vx));
         if (d.kind === 'glide') glideEnd(this, d.hit.size);
       }
@@ -693,10 +707,13 @@ export class GameScene extends Phaser.Scene {
     if (!p.knows(id) || SKILL_BY_ID[id].cls !== this.cls) return;
     const def = SKILL_BY_ID[id];
     if (p.cooldowns[id] > 0 && !echo) return;
+    const forbidden = ascForbids(this, id);
+    if (forbidden) { if (!echo) this.hud.toast(forbidden); return; }
     const cost = echo ? 0 : this.skillCost(id);
-    if (cost > p.valor) { this.hud.flashSkill(id); return; }
+    if (cost > p.valor) { this.hud.flashSkill(id); sound.play('denied'); return; }
     const st = p.stats;
     p.valor -= cost;
+    sound.cast(def.branch, { basic: def.basic, mobility: def.mobility, echo });
     if (!def.basic) log('SKILL', echo ? `${def.name} (echo)` : def.name);
     if (!echo) p.cooldowns[id] = this.cooldownTotal(id);
     if (uniqueOnCast(this, cost, this.isBasicAttack(id), echo)) {
@@ -711,6 +728,11 @@ export class GameScene extends Phaser.Scene {
     if (this.sr('midday')) {
       // Midday: casting keeps every burn alight.
       for (const e of this.enemies) if (e.alive && e.burn) e.burn.ticks = Math.max(e.burn.ticks, 6);
+    }
+    if (def.asc) {
+      castAscension(this, id, angle, dmg, rank);
+      p.combatTimer = 0;
+      return;
     }
     if (def.cls === 'oracle') {
       castOracle(this, id, angle, dmg, rank);
@@ -1024,6 +1046,7 @@ export class GameScene extends Phaser.Scene {
     const speed = (175 * dodgeDistance(this)) / 0.22;
     p.dash = { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, t: 0.22, kind: 'dodge', hit: new Set(), trailTimer: 0 };
     log('SKILL', 'Dodge');
+    sound.play('dodge');
     p.invuln = 0.3;
     p.cooldowns.dodge = 1.3 * (1 - p.stats.cdr) * (this.cls === 'huntress' ? huntDodgeMult(this) : 1) * dodgeRecharge(this);
     if (this.cls === 'huntress') huntOnDodge(this);
@@ -1047,6 +1070,7 @@ export class GameScene extends Phaser.Scene {
     const p = this.player;
     const heal = Math.round(p.stats.maxHealth * 0.45 * (this.sr('bloodied') ? 0.5 : 1));
     p.health = Math.min(p.stats.maxHealth, p.health + heal);
+    sound.play('draught');
     this.floatText(p.x, p.y - 50, `+${heal}`, '#e07a55', 22);
   }
 
@@ -1117,6 +1141,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.cameras.main.shake(140, 0.004);
     this.floatText(p.x, p.y - 50, 'The toll is paid', '#a9e3cf', 20);
+    sound.play('wave');
   }
 
   fireProjectile(tex: string, x: number, y: number, angle: number, speed: number, life: number, radius: number,
@@ -1143,6 +1168,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.cls === 'psychopomp') dmg *= psychoDamageMult(this, e);
     if (this.cls === 'huntress') dmg *= huntDamageMult(this, e);
+    dmg *= ascDamageMult(this, e, opts);
     {
       const u = uniqueDamageMult(this, e, opts);
       dmg *= u.mult;
@@ -1166,13 +1192,14 @@ export class GameScene extends Phaser.Scene {
       const h = Math.min(p.stats.maxHealth * 0.015 * gorge, cap - p.lustHealed);
       if (h > 0) { p.lustHealed += h; p.health = Math.min(p.stats.maxHealth, p.health + h); }
     }
-    const crit = !opts.dot && (opts.forceCrit || Math.random() < p.stats.crit + (opts.critBonus ?? 0));
+    const crit = !opts.dot && (opts.forceCrit || Math.random() < p.stats.crit + (opts.critBonus ?? 0) + ascCritBonus(this, e));
     if (crit) dmg *= 1 + p.stats.critDmg;
     dmg = Math.max(1, Math.round(dmg));
     if (e.elite) dmg = Math.round(absorb(this, e, dmg));
     if (e.boss) { dmg = bossTakeHit(this, e, dmg); if (dmg <= 0) return; }
     e.hp -= dmg;
     uniqueOnHit(this, e, dmg, crit, opts);
+    ascOnHit(this, e, dmg, opts);
     // Thread of Fate: share the hit with every other bound enemy.
     if (e.tether && !opts.shared) {
       const share = dmg * e.tether.share;
@@ -1180,6 +1207,7 @@ export class GameScene extends Phaser.Scene {
     }
     p.combatTimer = 0;
     this.floatText(e.x + (Math.random() - 0.5) * 20, e.y - 24, `${dmg}`, crit ? '#f0d189' : opts.dot ? '#d9826a' : '#ece3d2', crit ? 26 : opts.dot ? 14 : 18);
+    if (!opts.dot) sound.play(crit ? 'crit' : 'hit', e);
     e.sprite.setTintFill(0xfff4dc);
     this.time.delayedCall(70, () => { if (e.alive && e.sprite.active) e.sprite.clearTint(); });
     if (opts.knock && !e.boss) e.knock = { vx: opts.knock.x, vy: opts.knock.y, t: 0.18 };
@@ -1202,6 +1230,7 @@ export class GameScene extends Phaser.Scene {
     const block = Math.min(0.85, p.stats.block + (p.aspis > 0 ? 0.4 : 0) + uniqueBlockBonus(this));
     if (Math.random() < block) {
       this.floatText(p.x, p.y - 44, 'Blocked', '#d6a24e', 18);
+      sound.play('block');
       this.tweens.add({ targets: p.parts.shield, scale: 0.6, duration: 70, yoyo: true });
       this.onBlock(source);
       this.gainToll();
@@ -1216,23 +1245,25 @@ export class GameScene extends Phaser.Scene {
     if (this.sr('windrunner')) taken *= 1.25;
     if (source && fieldSoothes(this, source)) taken *= 0.75;
     taken *= uniqueTakenMult(this, source);
+    taken *= ascTakenMult(this);
     if (p.drainWard > 0) {
       const soak = Math.min(p.drainWard, taken);
       p.drainWard -= soak;
       taken -= soak;
-      if (taken <= 0.5) { this.floatText(p.x, p.y - 44, 'Absorbed', '#d8d2c4', 16); return; }
+      if (taken <= 0.5) { this.floatText(p.x, p.y - 44, 'Absorbed', '#d8d2c4', 16); sound.play('absorb'); return; }
     }
     if (p.aegisHp > 0) {
       const soak = Math.min(p.aegisHp, taken);
       p.aegisHp -= soak;
       taken -= soak;
-      if (taken <= 0.5) { this.floatText(p.x, p.y - 44, 'Absorbed', '#bfe3ff', 16); return; }
+      if (taken <= 0.5) { this.floatText(p.x, p.y - 44, 'Absorbed', '#bfe3ff', 16); sound.play('absorb'); return; }
     }
     const dmg = Math.max(1, Math.round(taken));
     p.health -= dmg;
     if (source?.elite) onEliteHit(this, source, dmg);
     uniqueOnHurt(this, source);
     this.floatText(p.x + (Math.random() - 0.5) * 16, p.y - 40, `${dmg}`, '#e0573a', 18);
+    sound.play('hurt');
     this.cameras.main.shake(70, 0.0025);
     for (const part of Object.values(p.parts)) part.setTint(0xff9a80);
     this.time.delayedCall(90, () => Object.values(p.parts).forEach((x) => x.clearTint()));
@@ -1275,6 +1306,7 @@ export class GameScene extends Phaser.Scene {
     if (!e.alive) return;
     e.alive = false;
     log('KILL', `${e.def.name} (pack ${e.pack})`);
+    if (!e.boss) sound.play(e.elite ? 'eliteKill' : 'kill', e);
     e.glow?.destroy();
     onEliteDeath(this, e);
     this.tweens.add({ targets: e.sprite, alpha: 0, scale: e.baseScale * 0.6, duration: 260, onComplete: () => e.sprite.destroy() });
@@ -1290,6 +1322,7 @@ export class GameScene extends Phaser.Scene {
     if (this.cls === 'psychopomp') psychoOnKill(this, e);
     if (this.cls === 'huntress') huntOnKill(this, e);
     uniqueOnKill(this, e);
+    ascOnKill(this, e);
     if (this.sr('feast')) this.heal(this.player.stats.maxHealth * 0.02 * this.sr('feast'));
     if (this.player.bloodlust > 0 && this.up('bloodlust', 0)) this.player.bloodlust += 1;
 
@@ -1337,11 +1370,14 @@ export class GameScene extends Phaser.Scene {
       p.invalidate();
       p.health = p.stats.maxHealth;
       this.floatText(p.x, p.y - 70, `Level ${p.level}`, '#f0d189', 30);
+      sound.play('levelup');
       const ring = this.add.circle(p.x, p.y, 10).setStrokeStyle(3, GOLD, 1).setDepth(DEPTH.fx);
       this.tweens.add({ targets: ring, radius: 120, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
       this.freeRestocks++;
       const tier = TIER_LEVELS.indexOf(p.level as (typeof TIER_LEVELS)[number]);
-      const opened = tier > 1 ? ` Tier ${['I', 'II', 'III', 'IV'][tier - 1]} of the skill tree is open.` : '';
+      let opened = tier > 1 ? ` Tier ${['I', 'II', 'III', 'IV'][tier - 1]} of the skill tree is open.` : '';
+      if (p.level === ASCEND_LEVEL) opened += ' You can ascend: choose an archetype at the bottom of the skill tree.';
+      else if (p.level > ASCEND_LEVEL && p.ascension) opened += p.level === CAPSTONE_LEVEL ? ' Your capstone is open, and you have an Ascension point.' : ' You have an Ascension point to spend.';
       this.hud.toast(`Level ${p.level}: 2 skill points to spend (press K), and a free restock at the merchant.${opened}`);
       log('LEVEL', `${p.level}`);
     }
@@ -1359,6 +1395,7 @@ export class GameScene extends Phaser.Scene {
     this.leftHeld = this.rightHeld = false;
     this.tweens.add({ targets: p.container, alpha: 0.35, duration: 400 });
     log('DEATH', `at ${Math.round(p.x)},${Math.round(p.y)}`);
+    sound.play('death');
     endFightOnDeath(this);
     const lost = Math.floor(p.obols * 0.1);
     p.obols -= lost;
@@ -1369,6 +1406,7 @@ export class GameScene extends Phaser.Scene {
   respawn() {
     const PLAYER_SPAWN = this.zoneDef.spawn;
     log('RESPAWN');
+    sound.play('respawn');
     const p = this.player;
     p.dead = false;
     p.health = p.stats.maxHealth;
@@ -1387,7 +1425,7 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------- enemies
 
   private spawnPack() {
-    const packs = this.zoneDef.packs;
+    const packs = this.zoneDef.packs(this.player.level);
     const comp: EnemyId[] = [...packs[Math.floor(Math.random() * packs.length)]];
     for (let i = extraShades(this.player.level); i > 0; i--) comp.push('shade');
     let cx = 0, cy = 0;
@@ -1438,6 +1476,7 @@ export class GameScene extends Phaser.Scene {
     if (def.kind === 'ranged') {
       e.glow = this.add.image(x, y, 'soulfire').setDepth(DEPTH.projectiles).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
     }
+    if (def.special) initFoe(e);
     this.moveCircle(e, def.radius, 0, 0);
     this.enemies.push(e);
     return e;
@@ -1489,18 +1528,24 @@ export class GameScene extends Phaser.Scene {
       }
       if (e.stun > 0) {
         e.stun -= dt;
+        interruptFoe(e);
         e.sprite.setScale(e.baseScale);
         this.syncEnemy(e);
         continue;
       }
 
       const slowed = this.pools.some((pl) => Phaser.Math.Distance.Between(pl.x, pl.y, e.x, e.y) < pl.r);
-      const speed = def.speed * (e.speedMult ?? 1) * (slowed ? 0.5 : 1) * ts * (this.cls === 'psychopomp' ? psychoSlow(this, e) : 1) * (this.cls === 'huntress' ? huntSlow(this, e) : 1);
+      const speed = def.speed * (e.speedMult ?? 1) * (slowed ? 0.5 : 1) * ts * (this.cls === 'psychopomp' ? psychoSlow(this, e) : 1) * (this.cls === 'huntress' ? huntSlow(this, e) : 1) * ascSlow(this, e);
 
       // Cloak of Night: enemies lose sight of the Huntress.
       const hidden = p.dead || p.veil > 0;
       const aggro = def.aggro * aggroScale(p.level);
       if (hidden && !foe && e.state !== 'idle') { e.state = 'idle'; e.glow?.setVisible(false); e.sprite.setScale(e.baseScale); }
+      if (e.foe) {
+        updateFoe(this, e, dt, { foe, tx: foe ? foe.x : p.x, ty: foe ? foe.y : p.y, tr, dist, ang: toPlayer, speed, aggro, hidden, ts });
+        this.syncEnemy(e);
+        continue;
+      }
       switch (e.state) {
         case 'idle':
           if ((!hidden || foe) && dist < aggro) e.state = 'chase';
@@ -1528,6 +1573,7 @@ export class GameScene extends Phaser.Scene {
             e.sprite.setScale(e.baseScale);
             if (def.kind === 'melee') {
               const lunge = 14;
+              sound.play('swing', e, 0.8);
               this.moveCircle(e, def.radius, Math.cos(e.facing) * lunge, Math.sin(e.facing) * lunge);
               const facingDiff = Math.abs(Phaser.Math.Angle.Wrap(toPlayer - e.facing));
               if (dist - tr <= def.attackRange + 18 && facingDiff < 1.1) {
@@ -1538,6 +1584,7 @@ export class GameScene extends Phaser.Scene {
               const t = this.torchPoint(e);
               const ang = Math.atan2(p.y - t.y, p.x - t.x);
               this.fireProjectile('soulfire', t.x, t.y, ang, def.projectileSpeed!, 2.2, 12, 'enemy', e.damage, false, 0.8, { source: e });
+              sound.play('enemyFire', e);
               e.glow?.setVisible(false);
             }
             e.state = 'recover';
@@ -1701,6 +1748,7 @@ export class GameScene extends Phaser.Scene {
         this.tweens.add({ targets: ring, radius: 110, alpha: 0, duration: 650, onComplete: () => ring.destroy() });
         this.hud.toast(`${RARITY[item.rarity].label} item: ${item.name}`, hex);
       }
+      sound.play(`drop${rank as 0 | 1 | 2 | 3}`, { x, y });
       sprite = this.add.image(x, y, 'gem').setTint(color).setDepth(DEPTH.loot).setScale(1 + rank * 0.2);
       const label = this.add.text(x, y - 20, item.name, {
         fontFamily: '"Cormorant Garamond", Georgia, serif', fontStyle: rank >= 2 ? '700' : '600',
@@ -1715,6 +1763,7 @@ export class GameScene extends Phaser.Scene {
       }
     } else {
       sprite = this.add.image(x, y, kind === 'draught' ? 'draught' : kind).setDepth(DEPTH.loot);
+      if (kind === 'draught') sound.play('dropDraught', { x, y });
       if (kind === 'toll') {
         const glow = this.add.image(x, y, 'glow').setTint(VERDIGRIS).setDepth(DEPTH.loot).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(40, 40);
         extra.push(glow);
@@ -1749,9 +1798,9 @@ export class GameScene extends Phaser.Scene {
       }
       const reach = l.kind === 'item' ? 68 : l.kind === 'obol' ? 24 : 96;
       if (d > reach) continue;
-      if (l.kind === 'obol') { p.obols += l.amount; this.floatText(l.x, l.y - 10, `+${l.amount} obols`, '#e0b454', 14); }
+      if (l.kind === 'obol') { p.obols += l.amount; sound.play('coin'); this.floatText(l.x, l.y - 10, `+${l.amount} obols`, '#e0b454', 14); }
       else if (l.kind === 'draught') {
-        if (p.draughts < MAX_DRAUGHTS) p.draughts++;
+        if (p.draughts < MAX_DRAUGHTS) { p.draughts++; sound.play('pickup'); }
         // A full belt drinks the draught on the spot if the hero is hurt; otherwise it stays on the ground.
         else if (p.health < p.stats.maxHealth && !this.sr('tollTaker')) { this.healFromDraught(); log('LOOT', 'draught drunk on pickup'); }
         else continue;
@@ -1760,6 +1809,7 @@ export class GameScene extends Phaser.Scene {
       } else if (l.item && (l.item.rarity === 'common' || l.item.rarity === 'blessed') && this.autoSalvage[l.item.rarity]) {
         const v = this.salvageItem(l.item);
         this.floatText(l.x, l.y - 14, `Salvaged +${v} obols`, RARITY[l.item.rarity].color, 14);
+        sound.play('salvage');
         this.hud.refreshInventory();
       } else if (l.item) {
         const slot = p.bag.findIndex((b) => b === null);
@@ -1769,6 +1819,7 @@ export class GameScene extends Phaser.Scene {
         }
         p.bag[slot] = l.item;
         log('LOOT', `${l.item.rarity} ${l.item.name}`);
+        sound.play('pickup');
         this.hud.toast(`Picked up ${l.item.name}`, RARITY[l.item.rarity].color);
         this.hud.refreshInventory();
       }
@@ -1797,6 +1848,7 @@ export class GameScene extends Phaser.Scene {
     p.equipped[slot] = item;
     p.bag[index] = prev;
     log('EQUIP', `${item.name} -> ${slot}`);
+    sound.play('equip');
     this.afterGearChange();
   }
 
@@ -1808,6 +1860,7 @@ export class GameScene extends Phaser.Scene {
     if (free < 0) { this.hud.toast('Your bag is full.'); return; }
     p.bag[free] = item;
     delete p.equipped[slot];
+    sound.play('equip');
     this.afterGearChange();
   }
 
@@ -1817,6 +1870,7 @@ export class GameScene extends Phaser.Scene {
     if (!item) return;
     p.bag[index] = null;
     const v = this.salvageItem(item);
+    sound.play('salvage');
     this.hud.toast(`Salvaged ${item.name} for ${v} obols. You can buy it back from the merchant.`);
     this.hud.refreshInventory();
     this.saveProgress();
@@ -1882,6 +1936,7 @@ export class GameScene extends Phaser.Scene {
     if (p.obols < cost) { this.hud.toast(`Restocking costs ${cost} obols.`); return; }
     p.obols -= cost;
     log('SHOP', `restocked for ${cost}`);
+    sound.play('buy');
     this.restockShop();
     this.saveProgress();
   }
@@ -1898,6 +1953,7 @@ export class GameScene extends Phaser.Scene {
     p.bag[free] = item;
     this.shopStock[index] = null;
     log('SHOP', `bought ${item.rarity} ${item.name} for ${price}`);
+    sound.play('buy');
     this.hud.toast(`Bought ${item.name}`, RARITY[item.rarity].color);
     this.hud.refreshInventory();
     this.saveProgress();
@@ -1913,6 +1969,7 @@ export class GameScene extends Phaser.Scene {
     p.obols -= cost;
     const before = item.affixes[index].key;
     rerollAffix(item, index);
+    sound.play('reroll');
     log('SHOP', `rerolled ${before} -> ${item.affixes[index].key} on ${item.name} for ${cost}`);
     const worn = Object.values(p.equipped).some((i) => i?.uid === uid);
     if (worn) this.afterGearChange();
@@ -1931,6 +1988,7 @@ export class GameScene extends Phaser.Scene {
     p.obols -= price;
     p.bag[free] = item;
     this.buyback.splice(index, 1);
+    sound.play('buy');
     log('SHOP', `bought back ${item.name} for ${price}`);
     this.hud.toast(`Bought back ${item.name}`, RARITY[item.rarity].color);
     this.hud.refreshInventory();
@@ -1956,6 +2014,7 @@ export class GameScene extends Phaser.Scene {
     const why = p.blockReason(id);
     if (why) { this.hud.toast(why); return; }
     p.learn(id);
+    sound.play('learn');
     log('TREE', `${id} rank ${p.rank(id)}`);
     this.afterTreeChange();
   }
@@ -1999,6 +2058,24 @@ export class GameScene extends Phaser.Scene {
     return true;
   }
 
+  /** Takes up an archetype: free the first time, then obols to switch. */
+  ascend(id: ArchetypeId) {
+    const p = this.player;
+    const def = ARCHETYPE_BY_ID[id];
+    if (!def || def.cls !== this.cls || p.ascension === id) return;
+    if (!p.canAscend()) { this.hud.toast(`You can ascend from level ${ASCEND_LEVEL}.`); return; }
+    const cost = p.ascension ? switchCost(p.level) : 0;
+    if (p.obols < cost) { this.hud.toast(`Switching archetype costs ${cost} obols. You need ${cost - p.obols} more.`); return; }
+    p.obols -= cost;
+    p.ascend(id);
+    log('TREE', `ascended as ${id}${cost ? ` for ${cost}` : ''}`);
+    this.floatText(p.x, p.y - 80, def.name, '#f0d189', 28);
+    const ring = this.add.circle(p.x, p.y, 10).setStrokeStyle(4, GOLD, 1).setDepth(DEPTH.fx);
+    this.tweens.add({ targets: ring, radius: 160, alpha: 0, duration: 900, onComplete: () => ring.destroy() });
+    this.hud.toast(`You ascend as ${def.name}. ${def.gift.name} is yours, and ${p.ascPointsFree} Ascension point${p.ascPointsFree === 1 ? '' : 's'} wait in its branch.`);
+    this.afterTreeChange();
+  }
+
   assignSlot(slot: BarSlot, id: SkillId | null) {
     this.player.assign(slot, id);
     this.afterTreeChange();
@@ -2030,6 +2107,7 @@ export class GameScene extends Phaser.Scene {
   setPaused(paused: boolean) {
     if (this.paused === paused) return;
     this.paused = paused;
+    sound.setPaused(paused);
     this.leftHeld = this.rightHeld = false;
     if (paused) { this.tweens.pauseAll(); this.time.paused = true; this.saveProgress(); }
     else { this.tweens.resumeAll(); this.time.paused = false; }
@@ -2048,7 +2126,7 @@ export class GameScene extends Phaser.Scene {
     writeSave(this.cls, {
       level: p.level, xp: p.xp, obols: p.obols, draughts: p.draughts,
       equipped: p.equipped, bag: p.bag, shop: { stock: this.shopStock, level: this.shopLevel, buyback: this.buyback, freeRestocks: this.freeRestocks },
-      tree: { ranks: p.ranks, upgrades: p.upgrades, loadout: p.loadout, basic: p.basic },
+      tree: { ranks: p.ranks, upgrades: p.upgrades, loadout: p.loadout, basic: p.basic, ascension: p.ascension },
       settings: { autoSalvage: this.autoSalvage },
       bosses: { charon: this.bossFight.kills, cerberus: this.gate?.kills ?? this.cerberusKills },
       zone: this.zone, tier: this.tier, maxTier: this.maxTier,
@@ -2106,7 +2184,7 @@ export class GameScene extends Phaser.Scene {
     // Danger telegraphs are always verdigris.
     for (const e of this.enemies) {
       if (!e.alive) continue;
-      if (e.state === 'windup' && e.def.kind === 'melee') {
+      if (e.state === 'windup' && e.def.kind === 'melee' && !e.def.special) {
         const prog = 1 - e.timer / e.def.windup;
         g.fillStyle(VERDIGRIS, 0.1 + prog * 0.2);
         g.slice(e.x, e.y, e.def.attackRange + e.def.radius + 10, e.facing - 0.7, e.facing + 0.7, false);
@@ -2127,6 +2205,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     drawOracle(this, g);
+    drawFoes(this, g);
     drawElites(this, g);
     drawBoss(this, g);
     if (this.cls === 'psychopomp') drawPsychopomp(this, g);

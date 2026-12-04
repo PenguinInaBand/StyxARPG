@@ -73,7 +73,7 @@ function nearestTo(s: GameScene, x: number, y: number, maxFromHero: number, excl
 export function curse(s: GameScene, e: Enemy, n = 1) {
   if (!e.alive) return;
   const st = s.player.stats;
-  const per = (st.weaponDamage * 0.4 / 8) * (s.up('styxTouch', 0) ? 1.7 : 1) * (1 + 0.15 * s.sr('blackWater'));
+  const per = (st.weaponDamage * 0.4 / 8) * (s.up('styxTouch', 0) ? 1.7 : 1) * (1 + 0.15 * s.sr('blackWater')) * (s.sr('queenCrossroads') ? 0.75 : 1);
   if (!e.curse) e.curse = { stacks: 0, per, ticks: 8, timer: 0.5 };
   const cap = curseCap(s);
   const was = e.curse.stacks;
@@ -126,7 +126,7 @@ function addAlly(s: GameScene, kind: Ally['kind'], x: number, y: number, o: { hp
   return a;
 }
 
-function raiseShades(s: GameScene, n: number, x: number, y: number, life?: number) {
+export function raiseShades(s: GameScene, n: number, x: number, y: number, life?: number) {
   const st = s.player.stats;
   const r = s.sr('raiseShade') || 1;
   const legion = s.sr('legion') > 0;
