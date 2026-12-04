@@ -12,6 +12,8 @@ import { clearSave, loadSave, writeSave } from './save';
 import { BAG_SIZE, MAX_DRAUGHTS, MAX_LEVEL, Player, TOLL_MAX, xpToNext } from './player';
 import { makeTextures } from './textures';
 import { castPsychopomp, drawPsychopomp, enemyTarget, fieldSoothes, glideEnd, glideHit, hitAlly, psychoDamageMult, psychoOnKill, psychoSlow, updatePsychopomp, type Ally, type Curse, type Drain, type PZone } from './psychopomp';
+import { ascAttackSpeed, ascCooldownMult, ascCritBonus, ascDamageMult, ascDashEnd, ascDashHit, ascForbids, ascOnHit, ascOnKill, ascRegenMult, ascSlow, ascTakenMult, castAscension, updateAscension } from './ascensions';
+import { ARCHETYPE_BY_ID, ASCEND_LEVEL, CAPSTONE_LEVEL, switchCost, type ArchetypeId } from '../data/ascensions';
 import { castHuntress, drawHuntress, huntDamageMult, huntDodgeMult, huntEvades, huntOnDodge, huntOnKill, huntSlow, updateHuntress, type HZone, type Hound, type Trap } from './huntress';
 import { drawFoes, initFoe, interruptFoe, updateFoe, type FoeState } from './foes';
 import { ELITE_CHANCE, ELITE_REWARD, absorb, cooldownMult, drawElites, eliteIndex, makeElite, onEliteDeath, onEliteHit, rollMods, updateElite, updateHazards, type EliteState, type Hazard } from './elites';
@@ -373,7 +375,7 @@ export class GameScene extends Phaser.Scene {
   insightRegen() {
     const p = this.player;
     const corona = p.corona > 0 && p.hasUnique('mantleHelios') ? 1.5 : 1;
-    return p.info.regen * (1 + 0.1 * this.sr('longDay')) * (this.sr('midday') ? 0.75 : 1) * corona;
+    return p.info.regen * (1 + 0.1 * this.sr('longDay')) * (this.sr('midday') ? 0.75 : 1) * corona * ascRegenMult(this);
   }
 
   /** How fast cooldowns recover: doubled inside your own Slow Time with Borrowed Time. */
@@ -415,7 +417,7 @@ export class GameScene extends Phaser.Scene {
   private attackSpeedFor(id: SkillId) {
     const p = this.player;
     return p.stats.attackSpeed + uniqueAttackSpeed(this) + (p.bloodlust > 0 ? 0.3 : 0) + (id === 'thrust' && this.up('thrust', 1) ? 0.2 : 0)
-      + (id === 'moonKnives' && this.up('moonKnives', 1) ? 0.25 : 0);
+      + (id === 'moonKnives' && this.up('moonKnives', 1) ? 0.25 : 0) + ascAttackSpeed(this);
   }
   /** Resource a skill costs: doubled by Unbreakable Oath, halved under the Huntress's Silver Moon. */
   skillCost(id: SkillId) {
@@ -429,7 +431,7 @@ export class GameScene extends Phaser.Scene {
     if (id === 'raiseShade' && this.sr('legion')) return 0.25;
     if (SPEED_SCALED.includes(id)) return def.cooldown / (1 + this.attackSpeedFor(id));
     const base = def.cooldown - (id === 'poleVault' && this.up('poleVault', 0) ? 2 : 0) - (id === 'sunstep' && this.up('sunstep', 1) ? 3 : 0);
-    return base * (1 - this.player.stats.cdr);
+    return base * (1 - this.player.stats.cdr) * ascCooldownMult(this, id);
   }
 
   // ---------------------------------------------------------------- update
@@ -473,6 +475,7 @@ export class GameScene extends Phaser.Scene {
     updateLanding(this, dt);
     if (this.cls === 'psychopomp') updatePsychopomp(this, dt);
     if (this.cls === 'huntress') updateHuntress(this, dt);
+    updateAscension(this, dt);
     if (!p.dead) updateUniques(this, dt);
     this.updateLoot(dt);
     this.updateRespawns(dt);
@@ -550,6 +553,11 @@ export class GameScene extends Phaser.Scene {
             }
           }
         }
+      } else if (d.kind === 'asc') {
+        for (const e of this.enemies) {
+          if (!e.alive || d.hit.has(e)) continue;
+          if (Phaser.Math.Distance.Between(e.x, e.y, p.x, p.y) < e.def.radius + p.radius + 14) { d.hit.add(e); ascDashHit(this, e, Math.atan2(d.vy, d.vx)); }
+        }
       } else if ((d.kind === 'leap' || d.kind === 'poleVault') && d.land) {
         // Rise and fall over the jump.
         const prog = 1 - d.t / d.land.total;
@@ -562,6 +570,7 @@ export class GameScene extends Phaser.Scene {
       if (d.t <= 0) {
         p.dash = null;
         if (d.kind === 'leap') this.leapLanding();
+        if (d.kind === 'asc') ascDashEnd(this, Math.atan2(d.vy, d.vx));
         if (d.kind === 'poleVault') this.poleVaultLanding(Math.atan2(d.vy, d.vx));
         if (d.kind === 'glide') glideEnd(this, d.hit.size);
       }
@@ -678,6 +687,8 @@ export class GameScene extends Phaser.Scene {
     if (!p.knows(id) || SKILL_BY_ID[id].cls !== this.cls) return;
     const def = SKILL_BY_ID[id];
     if (p.cooldowns[id] > 0 && !echo) return;
+    const forbidden = ascForbids(this, id);
+    if (forbidden) { if (!echo) this.hud.toast(forbidden); return; }
     const cost = echo ? 0 : this.skillCost(id);
     if (cost > p.valor) { this.hud.flashSkill(id); sound.play('denied'); return; }
     const st = p.stats;
@@ -697,6 +708,11 @@ export class GameScene extends Phaser.Scene {
     if (this.sr('midday')) {
       // Midday: casting keeps every burn alight.
       for (const e of this.enemies) if (e.alive && e.burn) e.burn.ticks = Math.max(e.burn.ticks, 6);
+    }
+    if (def.asc) {
+      castAscension(this, id, angle, dmg, rank);
+      p.combatTimer = 0;
+      return;
     }
     if (def.cls === 'oracle') {
       castOracle(this, id, angle, dmg, rank);
@@ -1132,6 +1148,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.cls === 'psychopomp') dmg *= psychoDamageMult(this, e);
     if (this.cls === 'huntress') dmg *= huntDamageMult(this, e);
+    dmg *= ascDamageMult(this, e, opts);
     {
       const u = uniqueDamageMult(this, e, opts);
       dmg *= u.mult;
@@ -1155,13 +1172,14 @@ export class GameScene extends Phaser.Scene {
       const h = Math.min(p.stats.maxHealth * 0.015 * gorge, cap - p.lustHealed);
       if (h > 0) { p.lustHealed += h; p.health = Math.min(p.stats.maxHealth, p.health + h); }
     }
-    const crit = !opts.dot && (opts.forceCrit || Math.random() < p.stats.crit + (opts.critBonus ?? 0));
+    const crit = !opts.dot && (opts.forceCrit || Math.random() < p.stats.crit + (opts.critBonus ?? 0) + ascCritBonus(this, e));
     if (crit) dmg *= 1 + p.stats.critDmg;
     dmg = Math.max(1, Math.round(dmg));
     if (e.elite) dmg = Math.round(absorb(this, e, dmg));
     if (e.boss) { dmg = bossTakeHit(this, e, dmg); if (dmg <= 0) return; }
     e.hp -= dmg;
     uniqueOnHit(this, e, dmg, crit, opts);
+    ascOnHit(this, e, dmg, opts);
     // Thread of Fate: share the hit with every other bound enemy.
     if (e.tether && !opts.shared) {
       const share = dmg * e.tether.share;
@@ -1207,6 +1225,7 @@ export class GameScene extends Phaser.Scene {
     if (this.sr('windrunner')) taken *= 1.25;
     if (source && fieldSoothes(this, source)) taken *= 0.75;
     taken *= uniqueTakenMult(this, source);
+    taken *= ascTakenMult(this);
     if (p.drainWard > 0) {
       const soak = Math.min(p.drainWard, taken);
       p.drainWard -= soak;
@@ -1283,6 +1302,7 @@ export class GameScene extends Phaser.Scene {
     if (this.cls === 'psychopomp') psychoOnKill(this, e);
     if (this.cls === 'huntress') huntOnKill(this, e);
     uniqueOnKill(this, e);
+    ascOnKill(this, e);
     if (this.sr('feast')) this.heal(this.player.stats.maxHealth * 0.02 * this.sr('feast'));
     if (this.player.bloodlust > 0 && this.up('bloodlust', 0)) this.player.bloodlust += 1;
 
@@ -1322,7 +1342,9 @@ export class GameScene extends Phaser.Scene {
       this.tweens.add({ targets: ring, radius: 120, alpha: 0, duration: 700, onComplete: () => ring.destroy() });
       this.freeRestocks++;
       const tier = TIER_LEVELS.indexOf(p.level as (typeof TIER_LEVELS)[number]);
-      const opened = tier > 1 ? ` Tier ${['I', 'II', 'III', 'IV'][tier - 1]} of the skill tree is open.` : '';
+      let opened = tier > 1 ? ` Tier ${['I', 'II', 'III', 'IV'][tier - 1]} of the skill tree is open.` : '';
+      if (p.level === ASCEND_LEVEL) opened += ' You can ascend: choose an archetype at the bottom of the skill tree.';
+      else if (p.level > ASCEND_LEVEL && p.ascension) opened += p.level === CAPSTONE_LEVEL ? ' Your capstone is open, and you have an Ascension point.' : ' You have an Ascension point to spend.';
       this.hud.toast(`Level ${p.level}: 2 skill points to spend (press K), and a free restock at the merchant.${opened}`);
       log('LEVEL', `${p.level}`);
     }
@@ -1472,7 +1494,7 @@ export class GameScene extends Phaser.Scene {
       }
 
       const slowed = this.pools.some((pl) => Phaser.Math.Distance.Between(pl.x, pl.y, e.x, e.y) < pl.r);
-      const speed = def.speed * (e.speedMult ?? 1) * (slowed ? 0.5 : 1) * ts * (this.cls === 'psychopomp' ? psychoSlow(this, e) : 1) * (this.cls === 'huntress' ? huntSlow(this, e) : 1);
+      const speed = def.speed * (e.speedMult ?? 1) * (slowed ? 0.5 : 1) * ts * (this.cls === 'psychopomp' ? psychoSlow(this, e) : 1) * (this.cls === 'huntress' ? huntSlow(this, e) : 1) * ascSlow(this, e);
 
       // Cloak of Night: enemies lose sight of the Huntress.
       const hidden = p.dead || p.veil > 0;
@@ -1995,6 +2017,24 @@ export class GameScene extends Phaser.Scene {
     return true;
   }
 
+  /** Takes up an archetype: free the first time, then obols to switch. */
+  ascend(id: ArchetypeId) {
+    const p = this.player;
+    const def = ARCHETYPE_BY_ID[id];
+    if (!def || def.cls !== this.cls || p.ascension === id) return;
+    if (!p.canAscend()) { this.hud.toast(`You can ascend from level ${ASCEND_LEVEL}.`); return; }
+    const cost = p.ascension ? switchCost(p.level) : 0;
+    if (p.obols < cost) { this.hud.toast(`Switching archetype costs ${cost} obols. You need ${cost - p.obols} more.`); return; }
+    p.obols -= cost;
+    p.ascend(id);
+    log('TREE', `ascended as ${id}${cost ? ` for ${cost}` : ''}`);
+    this.floatText(p.x, p.y - 80, def.name, '#f0d189', 28);
+    const ring = this.add.circle(p.x, p.y, 10).setStrokeStyle(4, GOLD, 1).setDepth(DEPTH.fx);
+    this.tweens.add({ targets: ring, radius: 160, alpha: 0, duration: 900, onComplete: () => ring.destroy() });
+    this.hud.toast(`You ascend as ${def.name}. ${def.gift.name} is yours, and ${p.ascPointsFree} Ascension point${p.ascPointsFree === 1 ? '' : 's'} wait in its branch.`);
+    this.afterTreeChange();
+  }
+
   assignSlot(slot: BarSlot, id: SkillId | null) {
     this.player.assign(slot, id);
     this.afterTreeChange();
@@ -2045,7 +2085,7 @@ export class GameScene extends Phaser.Scene {
     writeSave(this.cls, {
       level: p.level, xp: p.xp, obols: p.obols, draughts: p.draughts,
       equipped: p.equipped, bag: p.bag, shop: { stock: this.shopStock, level: this.shopLevel, buyback: this.buyback, freeRestocks: this.freeRestocks },
-      tree: { ranks: p.ranks, upgrades: p.upgrades, loadout: p.loadout, basic: p.basic },
+      tree: { ranks: p.ranks, upgrades: p.upgrades, loadout: p.loadout, basic: p.basic, ascension: p.ascension },
       settings: { autoSalvage: this.autoSalvage },
       bosses: { charon: this.bossFight.kills },
     });

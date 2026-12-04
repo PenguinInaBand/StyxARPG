@@ -1,5 +1,6 @@
 import type { ClassId } from './classes';
 import { SKILLS, type BranchId, type SkillId } from './skills';
+import { ASCENSION_PASSIVES, type ArchetypeId } from './ascensions';
 
 // Each class's skill tree: three branches, each with a basic attack and 4 active skills (see skills.ts),
 // 6 passives and 1 keystone. Tiers open as the hero levels up.
@@ -23,7 +24,16 @@ export type PassiveId =
   | 'steadyAim' | 'drawWeight' | 'fletcher' | 'longShot' | 'keenEye' | 'quickDraw'
   | 'trapper' | 'predator' | 'bloodScent' | 'ironJaws' | 'packLeader' | 'huntersHide'
   | 'fleetFoot' | 'evasion' | 'shadowstep' | 'nightBorn' | 'tumblingShot' | 'nocturne'
-  | 'deadeye' | 'apexPredator' | 'windrunner';
+  | 'deadeye' | 'apexPredator' | 'windrunner'
+  // Ascensions (see ascensions.ts)
+  | 'swiftFooted' | 'undyingWrath' | 'shieldAchilles' | 'mortalWound' | 'heelAchilles'
+  | 'drillmaster' | 'warBanner' | 'tactician' | 'aegisAthena' | 'athenaWisdom'
+  | 'serpentBlood' | 'sibylsSight' | 'laurelCrown' | 'tripodSmoke' | 'pythonSlayer'
+  | 'oakHeart' | 'deepRoots' | 'thunderOak' | 'zeusFavour' | 'kingOfGods'
+  | 'scytheEdge' | 'sleepsBrother' | 'lastRites' | 'mortalCoil' | 'loneReaper'
+  | 'torchlight' | 'moonlessNight' | 'witchfire' | 'triformis' | 'queenCrossroads'
+  | 'pointBlank' | 'amazonHide' | 'bloodedBow' | 'queensFavor' | 'daughterAres'
+  | 'silverLight' | 'selenesGrace' | 'lunarTide' | 'endymion' | 'eclipse';
 
 export type NodeId = SkillId | PassiveId;
 
@@ -35,6 +45,8 @@ export interface PassiveDef {
   tier: 1 | 2 | 3 | 4;
   maxRank: number;
   keystone?: boolean;
+  /** The archetype whose ascension branch holds this passive. */
+  asc?: ArchetypeId;
   text: (rank: number) => string;
 }
 
@@ -217,14 +229,15 @@ export const PASSIVES: PassiveDef[] = [
   ...ORACLE_PASSIVES.map((p) => ({ ...p, cls: 'oracle' as const })),
   ...PSYCHOPOMP_PASSIVES.map((p) => ({ ...p, cls: 'psychopomp' as const })),
   ...HUNTRESS_PASSIVES.map((p) => ({ ...p, cls: 'huntress' as const })),
+  ...ASCENSION_PASSIVES,
 ];
 
 export const PASSIVE_BY_ID = Object.fromEntries(PASSIVES.map((p) => [p.id, p])) as Record<PassiveId, PassiveDef>;
 
-export interface TreeNode { id: NodeId; cls: ClassId; branch: BranchId; tier: number; maxRank: number; kind: 'active' | 'passive' | 'keystone'; basic?: boolean }
+export interface TreeNode { id: NodeId; cls: ClassId; branch: BranchId; tier: number; maxRank: number; kind: 'active' | 'passive' | 'keystone'; basic?: boolean; asc?: ArchetypeId }
 
 export const NODES: TreeNode[] = [
-  ...SKILLS.map((s) => ({ id: s.id as NodeId, cls: s.cls, branch: s.branch, tier: s.tier, maxRank: s.maxRank, kind: 'active' as const, basic: !!s.basic })),
-  ...PASSIVES.map((p) => ({ id: p.id as NodeId, cls: p.cls, branch: p.branch, tier: p.tier, maxRank: p.maxRank, kind: p.keystone ? 'keystone' as const : 'passive' as const })),
+  ...SKILLS.map((s) => ({ id: s.id as NodeId, cls: s.cls, branch: s.branch, tier: s.tier, maxRank: s.maxRank, kind: 'active' as const, basic: !!s.basic, asc: s.asc })),
+  ...PASSIVES.map((p) => ({ id: p.id as NodeId, cls: p.cls, branch: p.branch, tier: p.tier, maxRank: p.maxRank, kind: p.keystone ? 'keystone' as const : 'passive' as const, asc: p.asc })),
 ];
 export const NODE_BY_ID = Object.fromEntries(NODES.map((n) => [n.id, n])) as Record<NodeId, TreeNode>;

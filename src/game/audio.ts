@@ -299,6 +299,15 @@ const CAST: Record<BranchId, Recipe> = {
   Bow: (c, o, t, n) => { pluck(c, o, t, r(98, 110), 0.25, 0.3); noise(c, o, n, t + 0.02, { f: 2500, f1: 1000, q: 2, d: 0.1, peak: 0.12 }); },
   Snares: (c, o, t, n) => { noise(c, o, n, t, { filter: 'highpass', f: 2000, d: 0.03, peak: 0.3 }); tone(c, o, t, { f: 1450, d: 0.18, peak: 0.06 }); tone(c, o, t, { f: 3100, d: 0.1, peak: 0.03 }); },
   Night: (c, o, t, n) => { noise(c, o, n, t, { f: 700, f1: 300, q: 1.5, a: 0.03, d: 0.18, peak: 0.22 }); tone(c, o, t, { f: 740, d: 0.3, peak: 0.025 }); },
+  // Ascension archetypes: each starts from its class's nearest branch voice, with a touch of its own.
+  Myrmidon: (c, o, t, n) => { noise(c, o, n, t, { f: 400, f1: 2200, q: 1, a: 0.02, d: 0.22, peak: 0.4 }); tone(c, o, t, { type: 'sawtooth', f: 110, f1: 70, d: 0.2, peak: 0.1 }); },
+  Strategos: (c, o, t) => { tone(c, o, t, { f: 120, f1: 80, d: 0.2, peak: 0.35 }); bell(c, o, t + 0.05, 392, 0.08, 0.9); bell(c, o, t + 0.05, 587.33, 0.05, 0.8); },
+  'Pythia of Delphi': (c, o, t, n) => { noise(c, o, n, t, { filter: 'highpass', f: 2500, f1: 5000, a: 0.08, d: 0.45, peak: 0.18 }); tone(c, o, t, { f: 880, f1: 660, a: 0.03, d: 0.35, peak: 0.05 }); },
+  'Voice of Dodona': (c, o, t, n) => { noise(c, o, n, t, { filter: 'lowpass', f: 600, f1: 2000, a: 0.1, d: 0.5, peak: 0.25 }); noise(c, o, n, t + 0.15, { filter: 'highpass', f: 3000, d: 0.15, peak: 0.25 }); },
+  'Reaper of Thanatos': (c, o, t, n) => { noise(c, o, n, t, { f: 1800, f1: 600, q: 2, a: 0.02, d: 0.25, peak: 0.3 }); tone(c, o, t, { f: 220, f1: 110, a: 0.03, d: 0.4, peak: 0.06 }); },
+  'Torchbearer of Hecate': (c, o, t, n) => { noise(c, o, n, t, { filter: 'lowpass', f: 300, f1: 1800, a: 0.06, d: 0.6, peak: 0.35 }); tone(c, o, t, { type: 'sawtooth', f: 146.8, f1: 138.6, a: 0.1, d: 0.5, peak: 0.04 }); },
+  Amazon: (c, o, t, n) => { pluck(c, o, t, r(110, 123), 0.25, 0.3); noise(c, o, n, t, { f: 500, f1: 2000, q: 1, a: 0.02, d: 0.18, peak: 0.3 }); },
+  'Moon-Sworn of Selene': (c, o, t) => { for (const f of [987.77, 1318.5, 1760]) tone(c, o, t + r(0, 0.06), { f, a: 0.05, d: 0.7, peak: 0.04 }); },
 };
 
 // ------------------------------------------------------------------ music

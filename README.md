@@ -37,6 +37,27 @@ Saves from before basic attacks keep the class's original left-click skill as th
 
 Skills, passives and keystones live in `src/data/skills.ts` and `src/data/tree.ts`.
 
+## Ascensions
+
+At **level 12** every class chooses one of two archetypes at the bottom of the skill tree (press **K**). The first choice is free; switching to the other later costs 25 obols per level and gives back every Ascension point.
+
+- Each archetype has a **gift** that needs no points, and its own branch: a **signature skill** (5 ranks and two upgrades, like any other skill), **four passives** and a **capstone** that opens at level 16.
+- The branch runs on **Ascension points**, one a level from 12 (9 by level 20), kept apart from ordinary skill points. The branch holds 17 ranks, so you still choose.
+- Reset tree returns Ascension points too, and keeps the archetype.
+
+| Class | Archetype | Gift | Signature skill |
+| --- | --- | --- | --- |
+| Hoplite | Myrmidon | Wrath: kills stack damage and attack speed | Achilles' Charge (mobility) |
+| Hoplite | Strategos | Athena's Shield: block, and less damage near your phantoms | Form the Phalanx: 3 phantom spearmen hold a line |
+| Oracle | Pythia of Delphi | Python's Venom: hits poison | Python's Coil: a fiery serpent bursts around you |
+| Oracle | Voice of Dodona | Echoing Thunder: lightning jumps to a second enemy | Oak of Dodona: a sacred oak throws lightning |
+| Psychopomp | Reaper of Thanatos | Thanatos's Due: more damage to the weakened | Gentle Death: a scythe sweep that executes |
+| Psychopomp | Torchbearer of Hecate | Restless Dead: the cursed dead rise as shades | Crossroads: a triple torch that curses and burns |
+| Huntress | Amazon | Warrior-Born: armour, and more damage up close | Penthesilea's Charge (mobility): spear charge and a volley |
+| Huntress | Moon-Sworn of Selene | Moonlit: critical hits on your quarry and from hiding | Moonfall: a moonbeam that marks and hides you |
+
+Archetypes live in `src/data/ascensions.ts`, and what they do in play in `src/game/ascensions.ts`.
+
 ## Enemies and elites
 
 Enemies spawn at your level. Levels 1 to 9 take about 32 Shades' worth of kills each and levels 10 to 19 about 47, so the climb to level 20 takes as long as it always has, front-loaded with faster early levels.
