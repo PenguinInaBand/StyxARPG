@@ -4,6 +4,7 @@ import type { BarSlot, SkillId } from '../data/skills';
 import type { NodeId } from '../data/tree';
 import type { ArchetypeId } from '../data/ascensions';
 import type { Item } from './items';
+import type { ZoneId } from '../data/zones';
 
 // Progress is saved in this browser's localStorage. It survives closing the tab,
 // but not clearing site data or switching browser.
@@ -24,7 +25,12 @@ export interface SaveData {
   shop: { stock: (Item | null)[]; level: number; buyback?: Item[]; freeRestocks?: number };
   settings?: { autoSalvage?: { common: boolean; blessed: boolean } };
   /** Bosses this hero has beaten. Missing in saves from before Charon. */
-  bosses?: { charon?: number };
+  bosses?: { charon?: number; cerberus?: number };
+  /** Which side of the Styx the hero was on, and the toll tier they crossed at. Missing in saves from before the second zone. */
+  zone?: ZoneId;
+  tier?: number;
+  /** The highest toll tier the ferryman offers this hero. */
+  maxTier?: number;
   /** Missing in saves made before the skill tree. */
   /** basic is missing in saves from before basic attacks, which keep the class's original left-click skill. */
   tree?: { ranks: Partial<Record<NodeId, number>>; upgrades: Partial<Record<SkillId, 0 | 1>>; loadout: Record<BarSlot, SkillId | null>; basic?: SkillId; ascension?: ArchetypeId | null };

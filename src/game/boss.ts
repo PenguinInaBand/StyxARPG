@@ -6,6 +6,8 @@ import { generateItem } from './items';
 import { hitAlly, psychoSlow } from './psychopomp';
 import { huntSlow } from './huntress';
 import { BANK_Y, DEPTH, type Enemy, type GameScene } from './GameScene';
+import { drawCerberus, gateAway } from './cerberus';
+import { ROMAN_TIERS } from '../data/zones';
 
 // Charon, the ferryman, and his landing on the riverbank.
 // Walk to the landing and press T to call him. The fight happens in a ring of river mist around the landing that
@@ -16,8 +18,8 @@ const VERDIGRIS = 0x7cc4ae;
 const PALE = 0xe6efe9;
 
 /** Where you stand to call the ferry. A getter, because GameScene (which defines BANK_Y) imports this file. */
-const landingSpot = () => ({ x: 1300, y: BANK_Y + 62 });
-const LANDING_R = 70;
+export const landingSpot = () => ({ x: 1300, y: BANK_Y + 62 });
+export const LANDING_R = 70;
 /** The arena: a ring of river mist centred a little south of the landing. */
 export const ARENA = { x: 1300, y: 650, r: 410 };
 /** Seconds before the ferry comes back after you beat Charon. */
@@ -38,8 +40,9 @@ const QUOTES = {
   win: 'The ferryman lowers his oar.',
 };
 
-type ActKind = 'sweep' | 'slam' | 'surge' | 'glide' | 'toll';
-interface Act {
+/** Charon's attacks, then Cerberus's (src/game/cerberus.ts). */
+export type ActKind = 'sweep' | 'slam' | 'surge' | 'glide' | 'toll' | 'bite' | 'pounce' | 'breath' | 'inferno';
+export interface Act {
   kind: ActKind;
   t: number;
   total: number;
@@ -50,6 +53,15 @@ interface Act {
   hit?: boolean;
   /** Toll: rings still to fire. */
   rings?: number;
+  /** Pounce: where he takes off and lands, and leaps still to come. */
+  sx?: number;
+  sy?: number;
+  tx?: number;
+  ty?: number;
+  leaps?: number;
+  /** Breath and inferno: seconds until the next gout of fire, and the stream's own clock. */
+  emit?: number;
+  run?: number;
 }
 
 export interface BossState {
@@ -65,10 +77,16 @@ export interface BossState {
   strafe: number;
   adds: Enemy[];
   lantern: Phaser.GameObjects.Image;
+  /** The ring of mist the fight is held in. */
+  arena: { x: number; y: number; r: number };
+  /** For the boss bar. */
+  title: string;
+  phases: [string, string, string];
 }
 
 /** The fight and the landing. One per scene. */
 export interface BossFight {
+  /** The boss being fought, if any: Charon on the shore, Cerberus in the Asphodel Meadows. */
   charon: Enemy | null;
   /** Seconds until the ferry returns. */
   away: number;
@@ -136,7 +154,7 @@ export function updateLanding(s: GameScene, dt: number) {
   }
   const near = !f.charon && !p.dead && dist(p, LANDING) < LANDING_R + 40;
   f.prompt.setVisible(near);
-  if (near) f.prompt.setText(f.away > 0 ? `The ferry returns in ${Math.ceil(f.away)}s` : 'Press T to call the ferryman');
+  if (near) f.prompt.setText('Press T to speak with the ferryman');
 }
 
 /** T at the landing: Charon steps off his ferry and the fight begins. */
@@ -154,7 +172,10 @@ export function callFerryman(s: GameScene): boolean {
   e.state = 'chase';
   const lantern = s.add.image(e.x, e.y, 'glow').setTint(VERDIGRIS).setBlendMode(Phaser.BlendModes.ADD)
     .setDepth(DEPTH.enemies + 1).setDisplaySize(70, 70);
-  e.boss = { phase: 1, act: null, last: null, cd: 2.2, immune: 2, stunGuard: 0, fireT: 0, strafe: 1, adds: [], lantern };
+  e.boss = {
+    phase: 1, act: null, last: null, cd: 2.2, immune: 2, stunGuard: 0, fireT: 0, strafe: 1, adds: [], lantern,
+    arena: ARENA, title: 'Charon, Ferryman of the Dead', phases: ['The Toll', 'The Crossing', 'No Coin, No Crossing'],
+  };
   f.charon = e;
   f.lag = 1;
   s.tweens.add({ targets: f.boatGlow, alpha: 1, duration: 300, yoyo: true });
@@ -177,15 +198,17 @@ export function confine(s: GameScene, obj: { x: number; y: number }, r: number) 
   const isEnemy = !!e.def;
   if (!isHero && !isEnemy) return;
   if (isEnemy && (e.boss || e.bossAdd)) return;
-  const dx = obj.x - ARENA.x, dy = obj.y - ARENA.y;
+  const A = s.bossFight.charon.boss!.arena;
+  const dx = obj.x - A.x, dy = obj.y - A.y;
   const d = Math.hypot(dx, dy) || 0.001;
-  if (isHero && d > ARENA.r - r) { obj.x = ARENA.x + (dx / d) * (ARENA.r - r); obj.y = ARENA.y + (dy / d) * (ARENA.r - r); }
-  if (!isHero && d < ARENA.r + r) { obj.x = ARENA.x + (dx / d) * (ARENA.r + r); obj.y = ARENA.y + (dy / d) * (ARENA.r + r); }
+  if (isHero && d > A.r - r) { obj.x = A.x + (dx / d) * (A.r - r); obj.y = A.y + (dy / d) * (A.r - r); }
+  if (!isHero && d < A.r + r) { obj.x = A.x + (dx / d) * (A.r + r); obj.y = A.y + (dy / d) * (A.r + r); }
 }
 
 /** No pack may spawn on the arena while the fight is on. */
 export function spawnBlocked(s: GameScene, x: number, y: number) {
-  return !!s.bossFight?.charon && dist({ x, y }, ARENA) < ARENA.r + 220;
+  const A = s.bossFight?.charon?.boss?.arena;
+  return !!A && dist({ x, y }, A) < A.r + 220;
 }
 
 /** Charon can't be knocked about, and a stun lasts at most 0.6s, then he shrugs them off for 4s. Returns damage after immunity. */
@@ -368,7 +391,7 @@ function startAct(s: GameScene, e: Enemy, d: number, toHero: number) {
   let kind: ActKind = w[0][0];
   for (let i = 0; i < w.length; i++) { roll -= weights[i]; if (roll <= 0) { kind = w[i][0]; break; } }
   const m = windupMult(b);
-  const total = { sweep: 0.85, slam: 0.55, surge: 1.1, glide: 0.9, toll: 0.9 }[kind] * m;
+  const total = { sweep: 0.85, slam: 0.55, surge: 1.1, glide: 0.9, toll: 0.9 }[kind as 'sweep'] * m;
   sound.play('charonWindup', e);
   b.act = { kind, t: total, total, angle: toHero, rings: b.phase === 3 ? 2 : 1, dist: Math.min(560, d + 120) };
   if (kind === 'slam') {
@@ -423,13 +446,15 @@ export function onCharonDeath(s: GameScene, e: Enemy) {
   f.kills++;
   s.tweens.add({ targets: [f.boat, f.boatGlow], alpha: 0.18, duration: 1500 });
   const lvl = s.player.level;
+  const ilvl = s.itemLevel();
+  const luck = s.lootLuck();
   const cls = s.cls;
   // The first win always gives a unique; after that it's an even chance, otherwise heroic.
   const first = f.kills === 1;
-  const prize = generateItem(lvl, 0, cls, first || Math.random() < 0.5 ? 'unique' : 'heroic');
+  const prize = generateItem(ilvl, 0, cls, first || Math.random() < 0.5 ? 'unique' : 'heroic');
   s.dropLoot('item', e.x, e.y - 10, 1, prize);
-  s.dropLoot('item', e.x - 40, e.y + 18, 1, generateItem(lvl, 1.6, cls));
-  s.dropLoot('item', e.x + 40, e.y + 18, 1, generateItem(lvl, 1.6, cls));
+  s.dropLoot('item', e.x - 40, e.y + 18, 1, generateItem(ilvl, 1.6 + luck, cls));
+  s.dropLoot('item', e.x + 40, e.y + 18, 1, generateItem(ilvl, 1.6 + luck, cls));
   s.dropLoot('obol', e.x, e.y + 34, Math.ceil(60 * (1 + lvl * 0.3)));
   s.dropLoot('draught', e.x - 22, e.y + 42, 1);
   s.dropLoot('draught', e.x + 22, e.y + 42, 1);
@@ -437,12 +462,14 @@ export function onCharonDeath(s: GameScene, e: Enemy) {
   sound.play('charonDefeat');
   sound.setBoss(0);
   s.floatText(e.x, e.y - 80, QUOTES.win, '#f0dcae', 26);
-  s.hud.toast(`Charon is defeated. The ferry returns in ${RETURN_TIME}s.`, '#f0d189');
+  s.hud.toast(f.kills === 1
+    ? 'Charon is defeated. He will ferry you across the Styx now: speak with him at the landing.'
+    : `Charon is defeated. He'll take up his oar again in ${RETURN_TIME}s.`, '#f0d189');
   log('BOSS', `Charon defeated (${f.kills} total), prize ${prize.rarity} ${prize.name}`);
   s.saveProgress();
 }
 
-/** You fell: Charon goes back to his ferry with his summons and the fight resets. */
+/** You fell: the boss goes back to his ferry or his gate with his summons, and the fight resets. */
 export function endFightOnDeath(s: GameScene) {
   const f = s.bossFight;
   const e = f.charon;
@@ -451,9 +478,10 @@ export function endFightOnDeath(s: GameScene) {
   for (const a of e.boss!.adds) if (a.alive) s.dismissEnemy(a);
   s.dismissEnemy(e);
   f.charon = null;
+  sound.setBoss(0);
+  if (e.def.id === 'cerberus') { gateAway(s, 5); log('BOSS', 'Cerberus went back to his gate'); return; }
   f.away = 5;
   log('BOSS', 'Charon returned to the river');
-  sound.setBoss(0);
 }
 
 // ------------------------------------------------------------------ drawing and the HUD
@@ -463,15 +491,17 @@ export function drawBoss(s: GameScene, g: Phaser.GameObjects.Graphics) {
   if (!e?.alive) return;
   const b = e.boss!;
   // The ring of river mist.
+  const A = b.arena;
   const pulse = 0.35 + 0.1 * Math.sin(s.time.now / 400);
   g.lineStyle(3, VERDIGRIS, pulse);
-  g.strokeCircle(ARENA.x, ARENA.y, ARENA.r);
+  g.strokeCircle(A.x, A.y, A.r);
   g.lineStyle(10, VERDIGRIS, pulse * 0.25);
-  g.strokeCircle(ARENA.x, ARENA.y, ARENA.r + 6);
+  g.strokeCircle(A.x, A.y, A.r + 6);
   if (b.immune > 0) {
     g.lineStyle(2, PALE, 0.5);
     g.strokeCircle(e.x, e.y, e.def.radius * 1.5);
   }
+  if (e.def.id === 'cerberus') { drawCerberus(s, g, e); return; }
   const a = b.act;
   if (!a) return;
   const prog = 1 - Math.max(0, a.t) / a.total;
@@ -500,7 +530,7 @@ export function drawBoss(s: GameScene, g: Phaser.GameObjects.Graphics) {
   }
 }
 
-function lane(g: Phaser.GameObjects.Graphics, x: number, y: number, ang: number, len: number, w: number, prog: number) {
+export function lane(g: Phaser.GameObjects.Graphics, x: number, y: number, ang: number, len: number, w: number, prog: number) {
   const c = Math.cos(ang), s = Math.sin(ang), px = -s * (w / 2), py = c * (w / 2);
   const outer = [{ x: x + px, y: y + py }, { x: x + c * len + px, y: y + s * len + py }, { x: x + c * len - px, y: y + s * len - py }, { x: x - px, y: y - py }];
   g.fillStyle(VERDIGRIS, 0.14 + prog * 0.2);
@@ -520,11 +550,12 @@ export function bossHud(s: GameScene) {
   if (!e?.alive) return null;
   const frac = Math.max(0, e.hp / e.maxHp);
   f.lag = Math.max(frac, f.lag - 0.004);
-  const phase = ['', 'The Toll', 'The Crossing', 'No Coin, No Crossing'][e.boss!.phase];
-  return { name: 'Charon, Ferryman of the Dead', phase: `Phase ${e.boss!.phase} of 3 · ${phase}`, frac, lag: f.lag, immune: e.boss!.immune > 0 };
+  const b = e.boss!;
+  const tier = s.tier > 0 ? ` · Toll ${ROMAN_TIERS[s.tier]}` : '';
+  return { name: b.title, phase: `Phase ${b.phase} of 3 · ${b.phases[b.phase - 1]}${tier}`, frac, lag: f.lag, immune: b.immune > 0 };
 }
 
-function rotateToward(from: number, to: number, maxStep: number) {
+export function rotateToward(from: number, to: number, maxStep: number) {
   const diff = Phaser.Math.Angle.Wrap(to - from);
   return from + Phaser.Math.Clamp(diff, -maxStep, maxStep);
 }

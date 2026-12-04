@@ -40,6 +40,7 @@ export const ART: ArtEntry[] = [
   { key: 'bronze-bull', file: 'enemies/bronze-bull.svg', w: 80, h: 80 },
   { key: 'ker', file: 'enemies/ker.svg', w: 80, h: 80 },
   { key: 'charon', file: 'enemies/charon.svg', w: 80, h: 80 },
+  { key: 'cerberus', file: 'enemies/cerberus.svg', w: 80, h: 80 },
   { key: 'hound', file: 'allies/hound.svg', w: 80, h: 80 },
   { key: 'column', file: 'props/column.svg', w: 64, h: 64 },
   { key: 'ferry', file: 'props/ferry.svg', w: 240, h: 80 },

@@ -15,6 +15,7 @@
     <div class="topleft">
       <div class="level">Level <b id="lvl">1</b></div>
       <div class="xp"><i id="xpFill"></i></div>
+      <div class="zone" id="zoneName"></div>
     </div>
     <div class="topright">
       <span class="coin" aria-hidden="true"></span><b id="obols" data-obols>0</b><span class="muted">obols</span>
@@ -125,6 +126,25 @@
     <div id="tooltip" class="tooltip" hidden></div>
     <div id="tooltipSide" class="tooltip side" hidden></div>
 
+    <div id="ferry" class="modal" hidden>
+      <div class="card wide ferrycard" role="dialog" aria-labelledby="ferryTitle">
+        <span class="eyebrow">Charon's Landing</span>
+        <h2 id="ferryTitle">The ferryman</h2>
+        <p id="ferryLine"></p>
+        <button id="ferryFight" type="button" class="secondary"></button>
+        <h3 class="subhead">Cross the Styx</h3>
+        <div id="ferryDest" class="destpick" role="radiogroup" aria-label="Where to"></div>
+        <h3 class="subhead">Toll tier</h3>
+        <div id="ferryTiers" class="tierpick" aria-label="Toll tier"></div>
+        <p id="ferryTierHint" class="hint"></p>
+        <p id="ferrySummary" class="tiersum"></p>
+        <p id="ferryWhy" class="why"></p>
+        <div class="startrow">
+          <button id="ferryGo" type="button" class="primary"></button>
+          <button id="ferryClose" type="button" class="secondary">Not yet <kbd>Esc</kbd></button>
+        </div>
+      </div>
+    </div>
     <div id="death" class="modal" hidden>
       <div class="card">
         <h2>You fell on the shore</h2>
@@ -137,7 +157,7 @@
       <div class="card wide">
         <span class="eyebrow">Shores of the Styx · playable core</span>
         <h1>Styx</h1>
-        <p>You wash up on the banks of the river of the dead. Shades, Bone Hoplites and torch-bearing Lampads stand between you and the ferry. When you're ready, call Charon at his landing on the riverbank.</p>
+        <p>You wash up on the banks of the river of the dead. Shades, Bone Hoplites and torch-bearing Lampads stand between you and the ferry. When you're ready, call Charon at his landing on the riverbank. Beat him and he'll ferry you across to the Asphodel Meadows, where Cerberus guards the Gate of Hades.</p>
         <div id="classPick" class="classpick" role="radiogroup" aria-label="Choose your hero"></div>
         <div class="controls">
           <div><kbd>Left click</kbd><span>Move. Hold it to keep walking and auto-attack anything in reach.</span></div>
@@ -148,7 +168,7 @@
           <div><kbd>Space</kbd><span>Dodge roll</span></div>
           <div><kbd>G</kbd><span>Drink a healing draught</span></div>
           <div><kbd>I</kbd><span>Inventory and the merchant</span></div>
-          <div><kbd>T</kbd><span>Call the ferryman, at Charon's Landing on the riverbank</span></div>
+          <div><kbd>T</kbd><span>Speak with the ferryman at Charon's Landing: fight him, cross the Styx, or pay a higher toll. Also wakes Cerberus at his gate.</span></div>
           <div><span class="keys"><kbd>P</kbd> <kbd>Esc</kbd></span><span>Pause, and sound settings</span></div>
           <div><kbd>M</kbd><span>Mute or unmute the sound</span></div>
         </div>

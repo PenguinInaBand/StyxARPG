@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { ART, ART_RES } from '../data/art';
-import { ENEMIES, packsFor, bossHealth, enemyDamage, enemyHealth, enemyXp, extraShades, packsAlive, aggroScale, type EnemyDef, type EnemyId } from '../data/enemies';
+import { ENEMIES, bossHealth, enemyDamage, enemyHealth, enemyXp, extraShades, packsAlive, aggroScale, type EnemyDef, type EnemyId } from '../data/enemies';
 import { RARITY, type Slot } from '../data/items';
 import { SKILL_BY_ID, SLOT_KEY, SPEED_SCALED, rankScale, type BarSlot, type SkillId } from '../data/skills';
 import { TIER_LEVELS, refundCost, resetCost, type NodeId } from '../data/tree';
@@ -24,21 +24,20 @@ import {
   uniqueEnemyTimeScale, uniqueEvades, uniqueMoveMult, uniqueOnBlock, uniqueOnCast, uniqueOnDodge, uniqueOnHit, uniqueOnHurt,
   uniqueOnKill, uniqueTakenMult, updateUniques,
 } from './uniques';
-import { bossTakeHit, callFerryman, confine, createLanding, drawBoss, endFightOnDeath, onCharonDeath, spawnBlocked, updateCharon, updateLanding, type BossFight, type BossState } from './boss';
+import { bossTakeHit, confine, createLanding, drawBoss, endFightOnDeath, onCharonDeath, spawnBlocked, updateCharon, updateLanding, type BossFight, type BossState } from './boss';
+import { createGate, onCerberusDeath, updateCerberus, updateGate, type Gate } from './cerberus';
+import { ZONES, tierMods, type ZoneId } from '../data/zones';
+import { drawZone, extraMod, interact, showZone } from './zones';
 
 export const WORLD_W = 2600;
 export const WORLD_H = 1800;
 export const BANK_Y = 290;
-const PLAYER_SPAWN = { x: 1300, y: 1450 };
 export const SHOP_SIZE = 8;
 const BUYBACK_SIZE = 8;
 /** How far the camera is zoomed in. Art is loaded at 2x, so it stays sharp up to about 2. */
 export const CAMERA_ZOOM = 1.35;
 
-const COLUMNS = [
-  [420, 520], [900, 640], [1700, 560], [2200, 700], [300, 1100], [760, 1300], [1250, 980],
-  [1900, 1150], [2380, 1400], [1550, 1550], [600, 1650], [2050, 1700],
-] as const;
+// Columns stand in different places in each zone: see src/data/zones.ts.
 const COLUMN_R = 24;
 
 export const DEPTH = { floor: 0, pools: 2, props: 6, loot: 8, enemies: 10, player: 11, projectiles: 12, fx: 14, text: 20, overlay: 100 };
@@ -179,6 +178,14 @@ export class GameScene extends Phaser.Scene {
   zones: Zone[] = [];
   tethers: Tether[] = [];
   bossFight!: BossFight;
+  /** The Gate of Hades and Cerberus's return timer, in the Asphodel Meadows only. */
+  gate: Gate | null = null;
+  /** Which side of the Styx the hero is on, and the toll tier they paid to cross at (0 is the ordinary crossing). */
+  zone: ZoneId = 'shore';
+  tier = 0;
+  /** The highest toll tier the ferryman offers this hero. Opens at level 20; beating Cerberus at it opens the next. */
+  maxTier = 0;
+  columns: readonly (readonly [number, number])[] = ZONES.shore.columns;
   readonly cls: ClassId = currentClass();
   fx!: Phaser.GameObjects.Graphics;
   hud!: Hud;
@@ -217,27 +224,38 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** The zone's definition: its packs, columns and rewards. */
+  get zoneDef() { return ZONES[this.zone]; }
+
   create() {
     makeTextures(this);
     this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
     this.cameras.main.setBackgroundColor('#1b1410');
+    // The zone decides how the ground looks and where the columns stand, so read it before drawing anything.
+    const saved = loadSave(this.cls);
+    this.zone = saved?.zone && ZONES[saved.zone] ? saved.zone : 'shore';
+    this.columns = this.zoneDef.columns;
 
-    this.add.tileSprite(0, 0, WORLD_W, WORLD_H, 'flags').setOrigin(0).setDepth(DEPTH.floor);
+    const tint = this.zoneDef.floorTint;
+    this.add.tileSprite(0, 0, WORLD_W, WORLD_H, 'flags').setOrigin(0).setDepth(DEPTH.floor).setTint(tint);
     // A second, larger pattern of light and dark patches breaks up the repetition of the stones.
-    this.add.tileSprite(0, 0, WORLD_W, WORLD_H, 'stains').setOrigin(0).setDepth(DEPTH.floor).setTileScale(3.1);
+    this.add.tileSprite(0, 0, WORLD_W, WORLD_H, 'stains').setOrigin(0).setDepth(DEPTH.floor).setTileScale(3.1).setTint(tint);
     for (let i = 0; i < 26; i++) {
       const x = Math.random() * WORLD_W, y = BANK_Y + 60 + Math.random() * (WORLD_H - BANK_Y - 60);
       this.add.image(x, y, 'shadow').setDepth(DEPTH.floor).setDisplaySize(120 + Math.random() * 260, 90 + Math.random() * 180)
         .setRotation(Math.random() * Math.PI).setAlpha(0.25 + Math.random() * 0.25);
     }
     this.drawRiver();
-    for (const [x, y] of COLUMNS) {
+    drawZone(this);
+    for (const [x, y] of this.columns) {
       this.add.image(x + 6, y + 8, 'shadow').setDisplaySize(76, 76).setDepth(DEPTH.props - 1);
       this.add.image(x, y, 'column').setScale(1 / ART_RES).setDepth(DEPTH.props);
     }
 
-    this.player = new Player(this, PLAYER_SPAWN.x, PLAYER_SPAWN.y, this.cls);
+    const spawn = this.zoneDef.spawn;
+    this.player = new Player(this, spawn.x, spawn.y, this.cls);
     this.bossFight = createLanding(this, 0);
+    if (this.zone === 'asphodel') this.gate = createGate(this, 0);
     this.loadProgress();
     sound.listener = () => this.player;
     this.time.addEvent({ delay: 10000, loop: true, callback: () => this.saveProgress() });
@@ -254,8 +272,9 @@ export class GameScene extends Phaser.Scene {
     this.scale.on('resize', () => this.resize());
 
     this.setupInput();
-    for (let i = 0; i < packsAlive(this.player.level); i++) this.spawnPack();
+    for (let i = 0; i < this.packTarget(); i++) this.spawnPack();
     this.hud.bind(this);
+    showZone(this);
   }
 
   /** Screen overlays are scaled by the camera zoom too, so place them to exactly cover the screen. */
@@ -302,10 +321,10 @@ export class GameScene extends Phaser.Scene {
     this.input.mouse?.disableContextMenu();
     const kb = this.input.keyboard!;
     this.keys = kb.addKeys('W,A,S,D,SHIFT') as Record<string, Phaser.Input.Keyboard.Key>;
-    // Skills sit around WASD: Q, E, R, F. T calls the ferryman at Charon's Landing.
+    // Skills sit around WASD: Q, E, R, F. T speaks with the ferryman at Charon's Landing, or wakes Cerberus at his gate.
     kb.on('keydown-Q', () => this.castSlot('1'));
     kb.on('keydown-E', () => this.castSlot('2'));
-    kb.on('keydown-T', () => callFerryman(this));
+    kb.on('keydown-T', () => interact(this));
     kb.on('keydown-R', () => this.castSlot('3'));
     kb.on('keydown-F', () => this.castSlot('4'));
     kb.on('keydown-SPACE', () => this.dodge());
@@ -473,6 +492,7 @@ export class GameScene extends Phaser.Scene {
     updateOracle(this, dt);
     updateHazards(this, dt);
     updateLanding(this, dt);
+    updateGate(this, dt);
     if (this.cls === 'psychopomp') updatePsychopomp(this, dt);
     if (this.cls === 'huntress') updateHuntress(this, dt);
     updateAscension(this, dt);
@@ -652,7 +672,7 @@ export class GameScene extends Phaser.Scene {
   moveCircle(obj: { x: number; y: number }, r: number, dx: number, dy: number) {
     obj.x = Phaser.Math.Clamp(obj.x + dx, r, WORLD_W - r);
     obj.y = Phaser.Math.Clamp(obj.y + dy, BANK_Y + r, WORLD_H - r);
-    for (const [cx, cy] of COLUMNS) {
+    for (const [cx, cy] of this.columns) {
       const ddx = obj.x - cx, ddy = obj.y - cy;
       const d = Math.hypot(ddx, ddy), min = r + COLUMN_R;
       if (d < min && d > 0.001) { obj.x = cx + (ddx / d) * min; obj.y = cy + (ddy / d) * min; }
@@ -1296,7 +1316,7 @@ export class GameScene extends Phaser.Scene {
       else this.packCounts.set(e.pack, count - 1);
     }
     const reward = e.elite ? ELITE_REWARD : 1;
-    this.gainXp(enemyXp(e.def, e.level) * reward);
+    this.gainXp(enemyXp(e.def, e.level) * reward * this.zoneDef.xpMult);
     this.gainToll();
     oracleOnKill(this, e);
     if (this.cls === 'psychopomp') psychoOnKill(this, e);
@@ -1306,14 +1326,16 @@ export class GameScene extends Phaser.Scene {
     if (this.sr('feast')) this.heal(this.player.stats.maxHealth * 0.02 * this.sr('feast'));
     if (this.player.bloodlust > 0 && this.up('bloodlust', 0)) this.player.bloodlust += 1;
 
-    if (e.boss) { onCharonDeath(this, e); return; }
+    if (e.boss) { (e.def.id === 'cerberus' ? onCerberusDeath : onCharonDeath)(this, e); return; }
     if (e.summoned) return;
     const lvl = this.player.level;
+    const ilvl = this.itemLevel();
+    const luck = this.lootLuck();
     if (e.elite) {
       // Elites always drop an item with much better odds, often a second, and a big purse.
       this.dropLoot('obol', e.x, e.y, Math.ceil((2 + Math.random() * 6) * (1 + lvl * 0.3) * 1.4 * reward));
-      this.dropLoot('item', e.x - 14, e.y - 4, 1, generateItem(lvl, 1.6, this.cls));
-      if (Math.random() < 0.5) this.dropLoot('item', e.x + 16, e.y + 8, 1, generateItem(lvl, 1.6, this.cls));
+      this.dropLoot('item', e.x - 14, e.y - 4, 1, generateItem(ilvl, 1.6 + luck, this.cls));
+      if (Math.random() < 0.5) this.dropLoot('item', e.x + 16, e.y + 8, 1, generateItem(ilvl, 1.6 + luck, this.cls));
       if (Math.random() < 0.35) this.dropLoot('draught', e.x + 4, e.y + 18, 1);
       return;
     }
@@ -1321,10 +1343,21 @@ export class GameScene extends Phaser.Scene {
     const purse = e.def.id === 'shade' ? 1 : 1.4;
     if (Math.random() < 0.75) this.dropLoot('obol', e.x, e.y, Math.ceil((2 + Math.random() * 6) * (1 + lvl * 0.3) * purse));
     if (Math.random() < 0.07) this.dropLoot('draught', e.x + 14, e.y + 6, 1);
-    if (Math.random() < e.def.itemDropChance) {
-      this.dropLoot('item', e.x - 10, e.y - 4, 1, generateItem(lvl, e.def.id === 'shade' ? 0 : 0.3, this.cls));
+    if (Math.random() < e.def.itemDropChance * (1 + 0.08 * this.tier)) {
+      this.dropLoot('item', e.x - 10, e.y - 4, 1, generateItem(ilvl, (e.def.id === 'shade' ? 0 : 0.3) + luck, this.cls));
     }
   }
+
+  // ---------------------------------------------------------------- zones and toll tiers
+
+  /** Level of the items that drop here: higher across the Styx, and higher again at each toll tier. */
+  itemLevel() { return this.player.level + this.zoneDef.itemBonus + tierMods(this.tier).itemLevels; }
+  /** Added to the rarity bonus of every drop. */
+  lootLuck() { return this.zoneDef.luck + tierMods(this.tier).luck; }
+  /** How many packs the shore holds: denser at each toll tier. */
+  packTarget() { return Math.round(packsAlive(this.player.level) * (1 + tierMods(this.tier).density)); }
+  /** The highest toll tier the ferryman will take you across at. */
+  get tierOpen() { return this.player.level >= MAX_LEVEL ? Math.max(1, this.maxTier) : 0; }
 
   private gainXp(n: number) {
     const p = this.player;
@@ -1371,6 +1404,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   respawn() {
+    const PLAYER_SPAWN = this.zoneDef.spawn;
     log('RESPAWN');
     sound.play('respawn');
     const p = this.player;
@@ -1391,7 +1425,7 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------- enemies
 
   private spawnPack() {
-    const packs = packsFor(this.player.level);
+    const packs = this.zoneDef.packs(this.player.level);
     const comp: EnemyId[] = [...packs[Math.floor(Math.random() * packs.length)]];
     for (let i = extraShades(this.player.level); i > 0; i--) comp.push('shade');
     let cx = 0, cy = 0;
@@ -1411,11 +1445,15 @@ export class GameScene extends Phaser.Scene {
     const id = this.nextPackId++;
     log('SPAWN', `pack ${id}: ${comp.join(', ')} at ${Math.round(cx)},${Math.round(cy)}`);
     this.packCounts.set(id, comp.length);
-    const elite = Math.random() < ELITE_CHANCE ? eliteIndex(comp) : -1;
+    const tm = tierMods(this.tier);
+    const elite = Math.random() < ELITE_CHANCE + this.zoneDef.eliteBonus + tm.elite ? eliteIndex(comp) : -1;
     comp.forEach((eid, i) => {
       const a = (i / comp.length) * Math.PI * 2;
       const e = this.spawnEnemy(eid, cx + Math.cos(a) * 60, cy + Math.sin(a) * 60, id);
-      if (i === elite) makeElite(this, e, rollMods(this.player.level));
+      if (i === elite) {
+        const mods = rollMods(this.player.level + this.zoneDef.levelBonus);
+        makeElite(this, e, tm.thirdMod ? extraMod(mods) : mods);
+      }
     });
   }
 
@@ -1425,9 +1463,12 @@ export class GameScene extends Phaser.Scene {
     const baseScale = def.scale / ART_RES;
     const sprite = this.add.image(x, y, def.art).setScale(baseScale).setDepth(DEPTH.enemies).setAlpha(0);
     this.tweens.add({ targets: sprite, alpha: 1, duration: 500 });
-    const maxHp = id === 'charon' ? bossHealth(def, lvl) : enemyHealth(def, lvl);
+    // Across the Styx and at each toll tier, enemies fight as if they were higher level, without giving more experience.
+    const tm = tierMods(this.tier);
+    const power = lvl + this.zoneDef.levelBonus + tm.levels;
+    const maxHp = Math.round((id === 'charon' || id === 'cerberus' ? bossHealth(def, power) : enemyHealth(def, power)) * tm.health);
     const e: Enemy = {
-      def, level: lvl, sprite, x, y, hp: maxHp, maxHp, damage: enemyDamage(def, lvl),
+      def, level: lvl, sprite, x, y, hp: maxHp, maxHp, damage: enemyDamage(def, power),
       state: 'idle', timer: Math.random(), facing: Math.random() * Math.PI * 2, stun: 0, knock: null, alive: true, pack, baseScale,
       bleed: null, wallTick: 0, burn: null, mark: 0, tether: null, foretoldHit: false, frozenBy: null,
       curse: null, wither: null, sworn: null, chill: 0, quarry: 0,
@@ -1478,7 +1519,7 @@ export class GameScene extends Phaser.Scene {
           if (!e.alive) continue;
         }
       }
-      if (e.boss) { updateCharon(this, e, dt); this.syncEnemy(e); continue; }
+      if (e.boss) { (def.id === 'cerberus' ? updateCerberus : updateCharon)(this, e, dt); this.syncEnemy(e); continue; }
 
       if (e.knock) {
         this.moveCircle(e, def.radius, e.knock.vx * dt, e.knock.vy * dt);
@@ -1603,7 +1644,7 @@ export class GameScene extends Phaser.Scene {
       if (this.respawnTimers[i] <= 0) { this.respawnTimers.splice(i, 1); this.spawnPack(); }
     }
     // When the hero levels into a denser shore, the new packs arrive a couple of seconds apart rather than all at once.
-    if (this.packCounts.size + this.respawnTimers.length < packsAlive(this.player.level)) {
+    if (this.packCounts.size + this.respawnTimers.length < this.packTarget()) {
       this.respawnTimers.push(2 + 2 * this.respawnTimers.length);
     }
   }
@@ -1656,7 +1697,7 @@ export class GameScene extends Phaser.Scene {
         this.damagePlayer(pr.damage);
         pr.life = 0;
       }
-      for (const [cx, cy] of COLUMNS) {
+      for (const [cx, cy] of this.columns) {
         if (pr.owner === 'enemy' && Phaser.Math.Distance.Between(cx, cy, pr.sprite.x, pr.sprite.y) < COLUMN_R + 4) pr.life = 0;
       }
       if (pr.owner === 'enemy') {
@@ -1686,7 +1727,7 @@ export class GameScene extends Phaser.Scene {
   // ---------------------------------------------------------------- loot
 
   dropLoot(kind: Loot['kind'], x: number, y: number, amount: number, item?: Item) {
-    if (kind === 'obol') amount = Math.ceil(amount * obolMult(this));
+    if (kind === 'obol') amount = Math.ceil(amount * obolMult(this) * this.zoneDef.obolMult * tierMods(this.tier).obols);
     const extra: Phaser.GameObjects.GameObject[] = [];
     let sprite: Phaser.GameObjects.Image;
     if (kind === 'item' && item) {
@@ -2087,9 +2128,13 @@ export class GameScene extends Phaser.Scene {
       equipped: p.equipped, bag: p.bag, shop: { stock: this.shopStock, level: this.shopLevel, buyback: this.buyback, freeRestocks: this.freeRestocks },
       tree: { ranks: p.ranks, upgrades: p.upgrades, loadout: p.loadout, basic: p.basic, ascension: p.ascension },
       settings: { autoSalvage: this.autoSalvage },
-      bosses: { charon: this.bossFight.kills },
+      bosses: { charon: this.bossFight.kills, cerberus: this.gate?.kills ?? this.cerberusKills },
+      zone: this.zone, tier: this.tier, maxTier: this.maxTier,
     });
   }
+
+  /** Cerberus kills, kept here too so they survive a visit to the shore, where there's no gate. */
+  private cerberusKills = 0;
 
   private loadProgress() {
     const data = loadSave(this.cls);
@@ -2107,6 +2152,10 @@ export class GameScene extends Phaser.Scene {
       this.buyback = data.shop.buyback ?? [];
       this.freeRestocks = data.shop.freeRestocks ?? 0;
       this.bossFight.kills = data.bosses?.charon ?? 0;
+      this.cerberusKills = data.bosses?.cerberus ?? 0;
+      if (this.gate) this.gate.kills = this.cerberusKills;
+      this.tier = Math.max(0, data.tier ?? 0);
+      this.maxTier = Math.max(0, data.maxTier ?? 0);
       if (data.settings?.autoSalvage) this.autoSalvage = { ...this.autoSalvage, ...data.settings.autoSalvage };
       // Saves from before the skill tree start with every point unspent.
       if (data.tree) p.restoreTree(data.tree);

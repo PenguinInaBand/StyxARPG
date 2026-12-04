@@ -14,7 +14,8 @@ export type Sfx =
   | 'salvage' | 'equip' | 'buy' | 'reroll' | 'learn' | 'levelup' | 'death' | 'respawn' | 'denied' | 'click'
   | 'swing' | 'enemyFire' | 'burst' | 'wave' | 'mobility'
   | 'drop0' | 'drop1' | 'drop2' | 'drop3' | 'dropDraught'
-  | 'charonCall' | 'charonPhase' | 'charonWindup' | 'charonSweep' | 'charonSurge' | 'charonGlide' | 'charonToll' | 'charonDefeat';
+  | 'charonCall' | 'charonPhase' | 'charonWindup' | 'charonSweep' | 'charonSurge' | 'charonGlide' | 'charonToll' | 'charonDefeat'
+  | 'cerberusHowl' | 'cerberusBite' | 'cerberusLand' | 'cerberusBreath' | 'ferry';
 
 export interface AudioSettings { master: number; music: number; sfx: number; muted: boolean }
 
@@ -34,9 +35,9 @@ const TRIM: Record<string, number> = {
 };
 /** Most effect voices sounding at once. New quiet sounds are dropped past it; important ones always play. */
 const MAX_VOICES = 28;
-const ALWAYS: Set<Sfx> = new Set(['levelup', 'death', 'charonCall', 'charonPhase', 'charonDefeat', 'drop2', 'drop3', 'hurt']);
+const ALWAYS: Set<Sfx> = new Set(['levelup', 'death', 'charonCall', 'charonPhase', 'charonDefeat', 'cerberusHowl', 'ferry', 'drop2', 'drop3', 'hurt']);
 /** Sounds that ring on for more than a second, so their voices are held longer. */
-const LONG: Set<string> = new Set(['levelup', 'death', 'respawn', 'eliteKill', 'drop2', 'drop3', 'charonCall', 'charonPhase', 'charonSurge', 'charonToll', 'charonDefeat']);
+const LONG: Set<string> = new Set(['levelup', 'death', 'respawn', 'eliteKill', 'drop2', 'drop3', 'charonCall', 'charonPhase', 'charonSurge', 'charonToll', 'charonDefeat', 'cerberusHowl', 'cerberusBreath', 'ferry']);
 
 type Ctx = AudioContext;
 type Out = AudioNode;
@@ -265,6 +266,34 @@ const SFX: Record<Sfx, Recipe> = {
     tone(c, o, t, { type: 'sawtooth', f: 55, f1: 45, a: 0.08, d: 0.5, peak: 0.08 });
   },
   charonToll: (c, o, t) => { bell(c, o, t, 196, 0.22, 1.8); bell(c, o, t, 207.65, 0.1, 1.4); },
+  cerberusHowl: (c, o, t, n) => {
+    // Three throats howling a little apart, over a low growl.
+    [[164.81, 0], [196, 0.12], [146.83, 0.24]].forEach(([f, d]) => {
+      tone(c, o, t + d, { type: 'sawtooth', f: f * 0.8, f1: f, a: 0.25, slide: 0.4, d: 1.6, peak: 0.06 });
+      tone(c, o, t + d, { type: 'triangle', f: f * 1.5, f1: f * 1.2, a: 0.3, d: 1.5, peak: 0.05 });
+    });
+    noise(c, o, n, t, { filter: 'lowpass', f: 180, f1: 90, a: 0.1, d: 1.8, peak: 0.35 });
+  },
+  cerberusBite: (c, o, t, n) => {
+    // Three quick snaps of the jaws.
+    for (let i = 0; i < 3; i++) noise(c, o, n, t + i * 0.05, { f: 900, f1: 300, q: 1.2, d: 0.09, peak: 0.45 });
+    tone(c, o, t, { f: 90, f1: 50, d: 0.2, peak: 0.35 });
+  },
+  cerberusLand: (c, o, t, n) => {
+    tone(c, o, t, { f: 70, f1: 32, d: 0.5, peak: 0.6 });
+    noise(c, o, n, t, { filter: 'lowpass', f: 500, f1: 90, d: 0.6, peak: 0.45 });
+  },
+  cerberusBreath: (c, o, t, n) => {
+    // A roaring rush of soulfire.
+    noise(c, o, n, t, { filter: 'lowpass', f: 300, f1: 1400, a: 0.15, d: 1.3, peak: 0.45 });
+    noise(c, o, n, t + 0.05, { f: 2200, q: 0.6, a: 0.2, d: 1.1, peak: 0.1 });
+    tone(c, o, t, { type: 'sawtooth', f: 62, f1: 48, a: 0.1, d: 1.2, peak: 0.07 });
+  },
+  ferry: (c, o, t, n) => {
+    // A single ferry bell, and the oar in the water.
+    bell(c, o, t, 130.81, 0.22, 2.6);
+    noise(c, o, n, t + 0.3, { filter: 'lowpass', f: 300, f1: 900, a: 0.3, d: 1.2, peak: 0.2 });
+  },
   charonDefeat: (c, o, t, n) => {
     bell(c, o, t, 73.4, 0.4, 5);
     noise(c, o, n, t, { filter: 'lowpass', f: 1200, f1: 100, a: 0.05, d: 2.5, peak: 0.4 });
