@@ -296,6 +296,7 @@ body.show-ranges .range { display: inline; }
 .autosalvage .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 .autosalvage .dot.common { background: #d9d2c3; }
 .autosalvage .dot.blessed { background: #5b8cff; }
+.autosalvage .dot.heroic { background: #ff9a3c; }
 .buybox summary.subhead { margin: 0; }
 
 /* Grids shrink their cells to fit the panel instead of pushing it wider. */

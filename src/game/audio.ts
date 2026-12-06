@@ -224,13 +224,21 @@ const SFX: Record<Sfx, Recipe> = {
     [587.33, 739.99, 880].forEach((f, i) => pluck(c, o, t + i * 0.07, f, 0.14, 1.1));
     bell(c, o, t + 0.2, 1174.66, 0.05, 1.4);
   },
-  drop3: (c, o, t) => {
-    // A unique: a low choir swell under a bright bell.
-    for (const f of [146.83, 220, 293.66, 349.23, 440]) {
-      for (const dt of [-7, 7]) tone(c, o, t, { type: 'sawtooth', f, a: 0.5, d: 2.2, peak: 0.022, detune: dt });
+  drop3: (c, o, t, n) => {
+    // A unique: Zeus's own thunder. A deep strike and a rolling rumble, a harp sweeping up two octaves, then a
+    // shimmering chord of high glass that hangs in the air. Nothing else in the game sounds like it.
+    tone(c, o, t, { type: 'triangle', f: 92, f1: 34, d: 1.1, peak: 0.55 });
+    noise(c, o, n, t, { filter: 'lowpass', f: 2400, f1: 120, a: 0.004, d: 1.6, peak: 0.42 });
+    noise(c, o, n, t + 0.25, { filter: 'lowpass', f: 260, q: 0.7, a: 0.25, d: 1.4, peak: 0.22 });
+    // The harp: D Lydian, quick and rising, each string a little brighter.
+    const harp = [293.66, 329.63, 369.99, 415.3, 440, 493.88, 554.37, 587.33, 659.25, 739.99, 830.61, 880, 987.77, 1108.73, 1174.66];
+    harp.forEach((f, i) => pluck(c, o, t + 0.12 + i * 0.034, f, 0.055 + i * 0.003, 1.2));
+    // The glass chord: pure tones with a slow shimmer, swelling in as the harp lands.
+    const top = t + 0.12 + harp.length * 0.034;
+    for (const [f, peak] of [[1174.66, 0.05], [1479.98, 0.04], [1760, 0.035], [2349.32, 0.025]] as const) {
+      for (const dt of [-9, 9]) tone(c, o, top, { f, a: 0.18, d: 2.6, peak: peak * 0.7, detune: dt });
     }
-    bell(c, o, t + 0.05, 880, 0.12, 2.6);
-    [587.33, 698.46, 880, 1174.66].forEach((f, i) => pluck(c, o, t + 0.25 + i * 0.1, f, 0.1, 1.5));
+    bell(c, o, top, 587.33, 0.1, 2.8);
   },
   dropDraught: (c, o, t) => { tone(c, o, t, { f: 1500, d: 0.12, peak: 0.06 }); tone(c, o, t + 0.06, { f: 1900, d: 0.15, peak: 0.04 }); },
 

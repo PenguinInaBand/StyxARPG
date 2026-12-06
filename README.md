@@ -2,7 +2,7 @@
 
 A top-down action RPG set on the shores of the river Styx, styled like a Renaissance painting. It runs in the browser.
 
-This is the **playable core**: four classes (the Hoplite, the Oracle, the Psychopomp and the Huntress), each with a full skill tree, six enemy types plus elites, two zones with a boss each (Charon on the Styx shore, Cerberus in the Asphodel Meadows), toll tiers for the endgame past level 20, loot with random stats, unique items, an inventory and a merchant. The design doc covers the full plan.
+This is the **playable core**: four classes (the Hoplite, the Oracle, the Psychopomp and the Huntress), each with a full skill tree, six enemy types plus elites, three zones (the Styx shore with Charon, the Asphodel Meadows with Cerberus, and the fiery Banks of Phlegethon), toll tiers for the endgame past level 20, loot with random stats, unique items, an inventory and a merchant. The design doc covers the full plan.
 
 ## Classes
 
@@ -128,6 +128,16 @@ Cerberus waits behind the **Gate of Hades**, the bronze doors at the south end o
 
 Stuns interrupt him only briefly (not mid-leap), and he shrugs them off for 4 seconds afterwards. Beating him gives a prize that is unique more often than not (always, the first time), three items with better than elite odds, a large purse and two draughts. From Toll III he drops a second heroic or unique prize. He's back at the gate 60 seconds later. His art is `public/assets/enemies/cerberus.svg`; the fight is in `src/game/cerberus.ts`.
 
+## Downriver: the Banks of Phlegethon
+
+Once a hero has beaten Cerberus, the ferry panel offers a third destination: the **Banks of Phlegethon**, where the Styx meets the river of fire. The ground is cracked basalt with fire showing through, and the river runs red.
+
+- Enemies fight 4 levels above you, and packs are the fiercest yet: Bulls, Harpies and Keres, few shades.
+- Kills give 70% more experience and obols, items drop 2 levels higher with +60% rarity, and elites turn up 10% more often.
+- **Fire vents:** every few seconds the ground near you is marked with a verdigris ring. When it fills it erupts, and leaves burning ground for 3 seconds. Keep moving. Charon's Landing is safe ground.
+
+There's no boss here yet. Toll tiers apply here too.
+
 ## Toll tiers (the endgame)
 
 From level 20 the ferryman takes a **higher toll for a harder crossing**. In the ferry panel, pick a tier and a destination (it can be the zone you're on) and pay. Tier I is open at level 20; beating Cerberus at your highest tier opens the next, up to Toll X. The tier applies to everything on that side of the river, Charon and Cerberus included, and shows under your level.
@@ -186,7 +196,7 @@ Then open the address it prints, usually http://localhost:5173.
 | Space | Dodge roll |
 | G | Drink a healing draught |
 | T | At Charon's Landing: speak with the ferryman to fight him, cross the Styx or pick a toll tier. At the Gate of Hades: wake Cerberus. |
-| I | Inventory and the merchant. Double-click to equip, unequip or buy; right-click to salvage. The merchant keeps your last 8 salvaged items to buy back (open **Buy back** under the merchant's stock), and each level up earns a free restock. Tick **Auto-salvage** under the bag to turn common or blessed items into obols as you pick them up. Under **Reroll a stat** the merchant rerolls one stat of an item you carry or wear for obols (uniques excepted); each reroll of the same item costs half again as much. |
+| I | Inventory and the merchant. Double-click to equip, unequip or buy; right-click to salvage. The merchant keeps your last 8 salvaged items to buy back (open **Buy back** under the merchant's stock), and each level up earns a free restock. Tick **Auto-salvage** under the bag to turn common, blessed or heroic items into obols as you pick them up (uniques never are). It also applies to loot the ferry gathers up when you cross. Under **Reroll a stat** the merchant rerolls one stat of an item you carry or wear for obols (uniques excepted); each reroll of the same item costs half again as much. |
 | P or Esc | Pause, with the sound settings |
 | M | Mute or unmute the sound |
 
@@ -197,7 +207,7 @@ Every sound is made in the browser with the Web Audio API, so there are no audio
 - **Music:** the river Styx (slow, breathing water), a low drone in D Phrygian, and a lyre that wanders the scale. When you call Charon the lyre falls silent and a drum takes over, quickening with each phase, with a dissonant drone from phase 2 and the ferry bell every few bars. It returns to the river when the fight ends.
 - **Charon:** three bell tolls when he lands, a bell and rumble at each phase, a rising whine as every attack winds up (the sound of the verdigris telegraph), and a sound for each attack: the oar sweep, the slam burst, the river surge, the glide and the toll of souls.
 - **Combat:** hits and critical hits, kills, elite kills, blocks, taking damage, dodge rolls, enemy swings and Lampad fire. Each skill branch has its own casting sound (a clang for Phalanx, crackling lightning for Storm, a ghostly wail for Shades, a bowstring for Bow, and so on), and mobility skills add a rush of air. Sounds are panned and softened by distance from the hero.
-- **Loot and the rest:** drops chime by rarity (a unique gets a choir and a bell), coins clink, and draughts, equipping, buying, salvaging, rerolling, learning skills, levelling up, falling and rising again all have their own sound.
+- **Loot and the rest:** drops chime by rarity (a unique gets its own thunderclap, a rising harp and a shimmering chord, heard wherever it lands), coins clink, and draughts, equipping, buying, salvaging, rerolling, learning skills, levelling up, falling and rising again all have their own sound.
 
 Pause (**P** or **Esc**) for **Master**, **Music** and **Effects** volume sliders and **Mute all**, or press **M** to mute from anywhere. The music softens while the game is paused, and settings are saved in your browser. It all lives in `src/game/audio.ts`.
 

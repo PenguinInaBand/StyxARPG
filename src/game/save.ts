@@ -13,6 +13,9 @@ import type { ZoneId } from '../data/zones';
 const keyFor = (cls: ClassId) => (cls === 'hoplite' ? 'styx-save' : `styx-save-${cls}`);
 const VERSION = 1;
 
+/** The rarities salvaged as soon as they're picked up. */
+export interface AutoSalvage { common: boolean; blessed: boolean; heroic: boolean }
+
 export interface SaveData {
   v: number;
   savedAt: string;
@@ -23,7 +26,8 @@ export interface SaveData {
   equipped: Partial<Record<Slot, Item>>;
   bag: (Item | null)[];
   shop: { stock: (Item | null)[]; level: number; buyback?: Item[]; freeRestocks?: number };
-  settings?: { autoSalvage?: { common: boolean; blessed: boolean } };
+  /** heroic is missing in saves from before heroic items could be auto-salvaged. */
+  settings?: { autoSalvage?: Partial<AutoSalvage> };
   /** Bosses this hero has beaten. Missing in saves from before Charon. */
   bosses?: { charon?: number; cerberus?: number };
   /** Which side of the Styx the hero was on, and the toll tier they crossed at. Missing in saves from before the second zone. */

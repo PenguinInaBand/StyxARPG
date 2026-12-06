@@ -143,7 +143,7 @@ export class Hud {
     $('helpBtn').addEventListener('click', () => { this.scene.started = false; $('intro').hidden = false; });
     $('pauseBtn').addEventListener('click', () => this.togglePause());
     $('resume').addEventListener('click', () => this.togglePause(false));
-    for (const [id, rarity] of [['autoCommon', 'common'], ['autoBlessed', 'blessed']] as const) {
+    for (const [id, rarity] of [['autoCommon', 'common'], ['autoBlessed', 'blessed'], ['autoHeroic', 'heroic']] as const) {
       const box = $(id) as HTMLInputElement;
       box.checked = this.scene.autoSalvage[rarity];
       box.addEventListener('change', () => this.scene.setAutoSalvage(rarity, box.checked));

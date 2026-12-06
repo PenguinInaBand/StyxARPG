@@ -1,9 +1,9 @@
-import { MAX_TIER, ROMAN_TIERS, ZONES, tierSummary, tierToll, type ZoneId } from '../data/zones';
+import { MAX_TIER, ROMAN_TIERS, ZONES, ZONE_IDS, tierSummary, tierToll, type ZoneId } from '../data/zones';
 import { callFerryman } from '../game/boss';
-import { cross, crossingBlock } from '../game/zones';
+import { cross, crossingBlock, zoneOpen } from '../game/zones';
 import type { GameScene } from '../game/GameScene';
 
-// The ferry panel, opened with T at Charon's Landing: challenge Charon, cross the Styx, and pick a toll tier.
+// The ferry panel, opened with T at Charon's Landing: challenge Charon, travel between the zones, and pick a toll tier.
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -15,8 +15,8 @@ let wired = false;
 export function openFerry(s: GameScene) {
   scene = s;
   if (!wired) wire();
-  // Default to the far bank if the hero may go there, at the tier they're on now.
-  dest = s.zone === 'shore' && s.bossFight.kills > 0 ? 'asphodel' : s.zone === 'asphodel' ? 'shore' : 'shore';
+  // Default to the deepest zone the hero may go to that isn't this one, at the tier they're on now.
+  dest = [...ZONE_IDS].reverse().find((id) => id !== s.zone && zoneOpen(s, id)) ?? s.zone;
   tier = Math.min(s.tier, s.tierOpen);
   s.setPaused(true);
   render();
@@ -54,6 +54,8 @@ function render() {
   const onShore = s.zone === 'shore';
   $('ferryLine').textContent = !beaten && onShore
     ? '“No coin, no crossing. Best me on my own landing, and I will carry you over.”'
+    : s.zone === 'phlegethon' ? '“Even I do not linger where the river burns. Where to?”'
+    : s.cerberusBeaten ? '“The dog is beaten. Downriver the water turns to fire, if you have the stomach for it. Where to?”'
     : onShore ? '“The meadows are grey, and the dog at the gate is hungry. Where to?”' : '“Back to the shore, or a heavier toll for a harder crossing?”';
 
   // Challenging Charon only happens on his own landing.
@@ -64,8 +66,8 @@ function render() {
 
   const dests = $('ferryDest');
   dests.innerHTML = '';
-  for (const id of ['shore', 'asphodel'] as ZoneId[]) {
-    const locked = id === 'asphodel' && !beaten && s.zone !== 'asphodel';
+  for (const id of ZONE_IDS) {
+    const locked = !zoneOpen(s, id);
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `destcard${dest === id ? ' on' : ''}${locked ? ' locked' : ''}`;
@@ -73,9 +75,7 @@ function render() {
     b.setAttribute('aria-checked', String(dest === id));
     b.disabled = locked;
     const here = s.zone === id ? '<span class="here">You are here</span>' : '';
-    const blurb = id === 'shore'
-      ? 'Where you washed up, among the restless dead. Charon waits at his landing.'
-      : locked ? 'Beat Charon to earn passage.' : 'Across the Styx: grey fields of asphodel, tougher dead, better loot. Cerberus guards the Gate of Hades to the south.';
+    const blurb = locked ? ZONES[id].lockedBlurb ?? '' : ZONES[id].blurb;
     b.innerHTML = `<b>${ZONES[id].name}</b>${here}<span class="bl">${blurb}</span>`;
     b.addEventListener('click', () => { dest = id; render(); });
     dests.appendChild(b);
