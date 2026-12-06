@@ -8,7 +8,7 @@ import { currentClass, type ClassId } from '../data/classes';
 import { castOracle, drawOracle, oracleDamageMult, oracleOnKill, updateOracle, type Zone, type Tether } from './oracle';
 import type { Hud } from '../ui/hud';
 import { buyPrice, canReroll, generateItem, rerollAffix, rerollCost, refreshUnique, reserveUids, salvageValue, sortItems, type Item, type SortMode } from './items';
-import { clearSave, loadSave, writeSave } from './save';
+import { clearSave, loadSave, writeSave, type AutoSalvage } from './save';
 import { BAG_SIZE, MAX_DRAUGHTS, MAX_LEVEL, Player, TOLL_MAX, xpToNext } from './player';
 import { makeTextures } from './textures';
 import { castPsychopomp, drawPsychopomp, enemyTarget, fieldSoothes, glideEnd, glideHit, hitAlly, psychoDamageMult, psychoOnKill, psychoSlow, updatePsychopomp, type Ally, type Curse, type Drain, type PZone } from './psychopomp';
@@ -27,7 +27,7 @@ import {
 import { bossTakeHit, confine, createLanding, drawBoss, endFightOnDeath, onCharonDeath, spawnBlocked, updateCharon, updateLanding, type BossFight, type BossState } from './boss';
 import { createGate, onCerberusDeath, updateCerberus, updateGate, type Gate } from './cerberus';
 import { ZONES, tierMods, type ZoneId } from '../data/zones';
-import { drawZone, extraMod, interact, showZone } from './zones';
+import { drawZone, extraMod, interact, showZone, updateZone } from './zones';
 
 export const WORLD_W = 2600;
 export const WORLD_H = 1800;
@@ -196,8 +196,8 @@ export class GameScene extends Phaser.Scene {
   /** Items salvaged recently, newest first, so they can be bought back for what they sold for. */
   buyback: Item[] = [];
   freeRestocks = 0;
-  /** Rarities that are salvaged as soon as you pick them up. */
-  autoSalvage: { common: boolean; blessed: boolean } = { common: false, blessed: false };
+  /** Rarities that are salvaged as soon as you pick them up. Uniques never are. */
+  autoSalvage: AutoSalvage = { common: false, blessed: false, heroic: false };
 
   private vignette!: Phaser.GameObjects.Image;
   private grain!: Phaser.GameObjects.TileSprite;
@@ -288,9 +288,10 @@ export class GameScene extends Phaser.Scene {
 
   private drawRiver() {
     const g = this.add.graphics().setDepth(DEPTH.floor + 1);
-    g.fillGradientStyle(0x0b1715, 0x0b1715, 0x1d3d37, 0x1d3d37, 1);
+    const river = this.zoneDef.river;
+    g.fillGradientStyle(river.deep, river.deep, river.mid, river.mid, 1);
     g.fillRect(0, 0, WORLD_W, BANK_Y * 0.6);
-    g.fillGradientStyle(0x1d3d37, 0x1d3d37, 0x10201d, 0x10201d, 1);
+    g.fillGradientStyle(river.mid, river.mid, river.shallow, river.shallow, 1);
     g.fillRect(0, BANK_Y * 0.6 - 1, WORLD_W, BANK_Y * 0.4 + 1);
     const wave = (x: number) => Math.sin(x / 210) * 9 + Math.sin(x / 77) * 3;
     const bank = (offset: number, width: number, color: number, alpha: number) => {
@@ -306,7 +307,7 @@ export class GameScene extends Phaser.Scene {
     for (let i = 0; i < 40; i++) {
       const x = Math.random() * WORLD_W, y = 30 + Math.random() * (BANK_Y - 80);
       const w = this.add.graphics().setDepth(DEPTH.floor + 2);
-      w.lineStyle(1.6, 0xa9dcc9, 0.16);
+      w.lineStyle(1.6, river.ripple, 0.16);
       w.beginPath();
       w.arc(0, 8, 18, Math.PI * 1.2, Math.PI * 1.8);
       w.strokePath();
@@ -490,6 +491,7 @@ export class GameScene extends Phaser.Scene {
     this.updatePools(dt);
     this.updateWalls(dt);
     updateOracle(this, dt);
+    updateZone(this, dt);
     updateHazards(this, dt);
     updateLanding(this, dt);
     updateGate(this, dt);
@@ -1748,7 +1750,8 @@ export class GameScene extends Phaser.Scene {
         this.tweens.add({ targets: ring, radius: 110, alpha: 0, duration: 650, onComplete: () => ring.destroy() });
         this.hud.toast(`${RARITY[item.rarity].label} item: ${item.name}`, hex);
       }
-      sound.play(`drop${rank as 0 | 1 | 2 | 3}`, { x, y });
+      // A unique's thunder is heard at full strength wherever it lands.
+      sound.play(`drop${rank as 0 | 1 | 2 | 3}`, rank === 3 ? undefined : { x, y });
       sprite = this.add.image(x, y, 'gem').setTint(color).setDepth(DEPTH.loot).setScale(1 + rank * 0.2);
       const label = this.add.text(x, y - 20, item.name, {
         fontFamily: '"Cormorant Garamond", Georgia, serif', fontStyle: rank >= 2 ? '700' : '600',
@@ -1806,7 +1809,7 @@ export class GameScene extends Phaser.Scene {
         else continue;
       } else if (l.kind === 'toll') {
         this.gainToll();
-      } else if (l.item && (l.item.rarity === 'common' || l.item.rarity === 'blessed') && this.autoSalvage[l.item.rarity]) {
+      } else if (l.item && this.autoSalvages(l.item)) {
         const v = this.salvageItem(l.item);
         this.floatText(l.x, l.y - 14, `Salvaged +${v} obols`, RARITY[l.item.rarity].color, 14);
         sound.play('salvage');
@@ -1876,8 +1879,13 @@ export class GameScene extends Phaser.Scene {
     this.saveProgress();
   }
 
+  /** Whether an item is salvaged as soon as it's picked up, by the rarities ticked under the bag. */
+  autoSalvages(item: Item) {
+    return item.rarity !== 'unique' && !!this.autoSalvage[item.rarity];
+  }
+
   /** Turns an item into obols and keeps it in the merchant's buyback list. Returns the obols gained. */
-  private salvageItem(item: Item) {
+  salvageItem(item: Item) {
     const v = salvageValue(item);
     this.player.obols += v;
     this.buyback.unshift(item);
@@ -1886,7 +1894,7 @@ export class GameScene extends Phaser.Scene {
     return v;
   }
 
-  setAutoSalvage(rarity: 'common' | 'blessed', on: boolean) {
+  setAutoSalvage(rarity: keyof AutoSalvage, on: boolean) {
     this.autoSalvage[rarity] = on;
     log('SETTING', `auto-salvage ${rarity} ${on}`);
     this.saveProgress();
@@ -2135,6 +2143,9 @@ export class GameScene extends Phaser.Scene {
 
   /** Cerberus kills, kept here too so they survive a visit to the shore, where there's no gate. */
   private cerberusKills = 0;
+
+  /** Whether this hero has ever beaten Cerberus, which earns passage to the Banks of Phlegethon. */
+  get cerberusBeaten() { return (this.gate?.kills ?? this.cerberusKills) > 0; }
 
   private loadProgress() {
     const data = loadSave(this.cls);
